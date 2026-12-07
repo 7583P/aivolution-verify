@@ -1,0 +1,17 @@
+{
+  "name": "@aivolution/verify-mcp",
+  "version": "0.7.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "aiv-mcp": "./dist/server.js"
+  },
+  "dependencies": {
+    "@aivolution/poi": "0.6.0",
+    "@aivolution/verify-cli": "0.6.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  }
+}

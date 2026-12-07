@@ -1,0 +1,11 @@
+{
+  "projectName": "indie-unity-demo",
+  "version": "0.4.2-rc1",
+  "buildExitCode": 0,
+  "testsPassed": 42,
+  "testsFailed": 0,
+  "fpsAverage": 63.4,
+  "fps01Low": 36.8,
+  "memoryMb": 1180,
+  "secretsDetected": 0
+}

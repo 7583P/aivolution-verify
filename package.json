@@ -1,0 +1,22 @@
+{
+  "name": "aivolution-verify",
+  "version": "1.0.0-rc.1",
+  "private": true,
+  "author": "Matias Games DEV",
+  "description": "Open-Source Core for AIVOLUTION Verify — Proof of Intelligence (AIP v0.1 / in-toto DSSE), Offline Ed25519 Verifier, GameVerify, Verify CLI, TypeScript SDK & Local MCP Server. Created by Matias Games DEV.",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@aivolution/security && npm run build --workspace=@aivolution/poi && npm run build --workspace=@aivolution/tokenomics && npm run build --workspace=@aivolution/agent-economy && npm run build --workspace=@aivolution/verify-cli && npm run build --workspace=@aivolution/verify-mcp && npm run build --workspace=@aivolution/sdk"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.10",
+    "playwright-core": "^1.51.1",
+    "typescript": "5.8.2"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
