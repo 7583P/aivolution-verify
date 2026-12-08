@@ -1,5 +1,13 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
 import { AivolutionIntelligenceProof } from '@aivolution/poi';
+import {
+  exportWebVerifyHtml,
+  exportWebVerifyMarkdown,
+  runCloudPassiveWebVerify
+} from '@aivolution/webverify';
+import { runLocalChromiumWebVerify } from '@aivolution/webverify/local';
 import {
   evaluateLocalReleaseGates,
   exportReportFromProofFile,
@@ -59,6 +67,7 @@ async function main(): Promise<void> {
   if (!group || flags.help) {
     console.log(`AIVOLUTION Verify CLI v0.6.0 — Proof of Intelligence Local Runner
 Usage:
+  aiv webverify <url> [--mode <passive|chromium>] [--out <report.json>] [--md <report.md>] [--html <report.html>]
   aiv verify init [--name <project>]
   aiv verify build --exit-code <0|1> [--errors <n>] [--warnings <n>] [--log <file>] [--artifacts <f1,f2>]
   aiv verify tests --format <junit|trx|nunit|unity|vitest|playwright|tap|json> --input <file> [--source <f1,f2>]
@@ -78,6 +87,53 @@ Global flags: --root <dir> --json --offline --ci`);
   }
 
   try {
+    if (group === 'webverify') {
+      const targetUrl = positional[1];
+      if (!targetUrl) {
+        throw new Error('Usage: aiv webverify <https://url> [--mode passive|chromium] [--out <file.json>] [--md <file.md>] [--html <file.html>]');
+      }
+      const mode = flags.mode === 'passive' ? 'passive' : 'chromium';
+      const report =
+        mode === 'passive'
+          ? await runCloudPassiveWebVerify(targetUrl, { scope: 'full-passive' })
+          : await runLocalChromiumWebVerify(targetUrl, { scope: 'local-browser-full' });
+
+      if (typeof flags.out === 'string') {
+        const outAbs = path.resolve(root, flags.out);
+        fs.mkdirSync(path.dirname(outAbs), { recursive: true });
+        fs.writeFileSync(outAbs, JSON.stringify(report, null, 2), 'utf8');
+      }
+      if (typeof flags.md === 'string') {
+        const mdAbs = path.resolve(root, flags.md);
+        fs.mkdirSync(path.dirname(mdAbs), { recursive: true });
+        fs.writeFileSync(mdAbs, exportWebVerifyMarkdown(report), 'utf8');
+      }
+      if (typeof flags.html === 'string') {
+        const htmlAbs = path.resolve(root, flags.html);
+        fs.mkdirSync(path.dirname(htmlAbs), { recursive: true });
+        fs.writeFileSync(htmlAbs, exportWebVerifyHtml(report), 'utf8');
+      }
+
+      printOut(
+        {
+          reportId: report.reportId,
+          finalUrl: report.finalUrl,
+          executionMode: report.environment.executionMode,
+          overallStatus: report.summary.overallStatus,
+          approvalScope: report.summary.approvalScope,
+          releaseApproved: report.summary.releaseApproved,
+          overallScore: report.summary.overallScore,
+          notTestedCount: report.summary.notTestedCount,
+          blockingReasons: report.summary.blockingReasons,
+          reportSha256: report.integrity.reportSha256,
+          trustLevel: report.integrity.trustLevel
+        },
+        jsonMode,
+        `[aiv webverify] ${report.summary.overallStatus} (${report.summary.approvalScope}, score=${report.summary.overallScore ?? 'N/A'}/100, releaseApproved=${report.summary.releaseApproved})`
+      );
+      process.exit(report.summary.failCount > 0 || report.summary.blockedCount > 0 ? 1 : 0);
+    }
+
     if (group === 'verify') {
       if (cmd === 'init') {
         const res = initVerifyConfig(root, typeof flags.name === 'string' ? flags.name : undefined);

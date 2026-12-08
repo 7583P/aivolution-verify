@@ -1,15 +1,17 @@
 {
   "name": "aivolution-verify",
-  "version": "1.0.0-rc.1",
+  "version": "1.5.0",
   "private": true,
   "author": "Matias Games DEV",
-  "description": "Open-Source Core for AIVOLUTION Verify — Proof of Intelligence (AIP v0.1 / in-toto DSSE), Offline Ed25519 Verifier, GameVerify, Verify CLI, TypeScript SDK & Local MCP Server. Created by Matias Games DEV.",
+  "description": "Open-Source Core for AIVOLUTION Verify V1.5 — WebVerify, AppVerify, GameVerify Advanced, Proof of Intelligence (AIP v0.2 / in-toto DSSE), Offline Ed25519 Verifier, Verify CLI, TypeScript SDK & Local MCP Server. Created by Matias Games DEV.",
   "license": "MIT",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@aivolution/security && npm run build --workspace=@aivolution/poi && npm run build --workspace=@aivolution/tokenomics && npm run build --workspace=@aivolution/agent-economy && npm run build --workspace=@aivolution/verify-cli && npm run build --workspace=@aivolution/verify-mcp && npm run build --workspace=@aivolution/sdk"
+    "build": "npm run build --workspace=@aivolution/security && npm run build --workspace=@aivolution/poi && npm run build --workspace=@aivolution/webverify && npm run build --workspace=@aivolution/appverify && npm run build --workspace=@aivolution/tokenomics && npm run build --workspace=@aivolution/agent-economy && npm run build --workspace=@aivolution/verify-cli && npm run build --workspace=@aivolution/verify-mcp && npm run build --workspace=@aivolution/sdk",
+    "aiv": "node packages/verify-cli/dist/cli.js",
+    "aiv:mcp": "node packages/verify-mcp/dist/server.js"
   },
   "devDependencies": {
     "@types/node": "22.13.10",

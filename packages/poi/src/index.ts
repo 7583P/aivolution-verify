@@ -9,3 +9,4 @@ export * from './trustModel.js';
 export * from './gameVerify.js';
 export * from './releaseGates.js';
 export * from './reports.js';
+export * from './aipV2.js';

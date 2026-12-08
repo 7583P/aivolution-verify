@@ -10,3 +10,4 @@ export * from './aivPay.js';
 export * from './proofSettlement.js';
 export * from './demos.js';
 export * from './simulator.js';
+export * from './verifierNetwork.js';

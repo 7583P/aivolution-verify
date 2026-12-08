@@ -8,7 +8,8 @@
     "aiv": "./dist/cli.js"
   },
   "dependencies": {
-    "@aivolution/poi": "0.6.0"
+    "@aivolution/poi": "0.6.0",
+    "@aivolution/webverify": "1.1.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json"
