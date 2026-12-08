@@ -338,7 +338,7 @@ export async function verifyAgentManifest(manifest: AgentIdentityManifest): Prom
  */
 export function exportA2AAgentCard(
   manifest: AgentIdentityManifest,
-  baseUrl = 'https://aivolution-beta.matiasxdfuaqpro910.workers.dev'
+  baseUrl = 'https://aivolution.pages.dev'
 ): A2AAgentCard {
   return {
     name: manifest.name,
@@ -389,7 +389,7 @@ export function exportA2AAgentCard(
  */
 export function exportErc8004Registration(
   manifest: AgentIdentityManifest,
-  baseUrl = 'https://aivolution-beta.matiasxdfuaqpro910.workers.dev'
+  baseUrl = 'https://aivolution.pages.dev'
 ): Erc8004RegistrationFile {
   return {
     type: 'https://eips.ethereum.org/EIPS/eip-8004#registration-v1',

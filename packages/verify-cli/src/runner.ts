@@ -561,7 +561,7 @@ export async function verifyProofFileOffline(
 export async function submitProofToCloud(
   projectRoot: string,
   proofFile: string,
-  endpointUrl = 'https://aivolution-beta.matiasxdfuaqpro910.workers.dev/api/proofs'
+  endpointUrl = 'https://aivolution.pages.dev/api/proofs'
 ): Promise<{ status: number; body: unknown }> {
   const parsedUrl = new URL(endpointUrl);
   if (parsedUrl.protocol !== 'https:' && parsedUrl.hostname !== '127.0.0.1' && parsedUrl.hostname !== 'localhost') {

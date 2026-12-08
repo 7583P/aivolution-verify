@@ -14,7 +14,7 @@ jobs:
       - name: Call AIVOLUTION Verify API v1 (Optional Hosted Gate)
         if: ${{ secrets.AIVOLUTION_API_KEY != '' }}
         run: |
-          curl -fsSL -X POST https://aivolution-beta.matiasxdfuaqpro910.workers.dev/api/v1/verify/evaluate \
+          curl -fsSL -X POST https://aivolution.pages.dev/api/v1/verify/evaluate \
             -H "Authorization: Bearer ${{ secrets.AIVOLUTION_API_KEY }}" \
             -H "Content-Type: application/json" \
             -d '{"projectName":"my-app","version":"1.0.0","buildExitCode":0,"testsPassed":20,"testsFailed":0}'

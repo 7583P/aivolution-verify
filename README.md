@@ -24,5 +24,5 @@ npm run aiv -- webverify https://example.com --mode chromium
 ## Honest Status & Brand Notice
 - **Created by:** `Matias Games DEV` (independent creator brand; no unverified corporate registration).
 - `AIVOLUTION` / `AIV` are provisional working codenames during public beta.
-- Live Public Beta Workbench (Free Tier, `$0`): https://aivolution-beta.matiasxdfuaqpro910.workers.dev/verify
+- Live Public Beta Workbench (Free Tier, `$0`): https://aivolution.pages.dev/verify
 - Not Mainnet Ready (`NOT_MAINNET_READY`) · Zero real billing (`SANDBOX_ONLY_NO_REAL_CHARGE`).

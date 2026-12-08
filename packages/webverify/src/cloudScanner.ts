@@ -120,7 +120,7 @@ async function fetchWithSafeRedirects(
         redirect: 'manual',
         signal: controller.signal,
         headers: {
-          'User-Agent': 'AIVOLUTION-WebVerify/1.1 (+https://aivolution-beta.matiasxdfuaqpro910.workers.dev/webverify)',
+          'User-Agent': 'AIVOLUTION-WebVerify/1.1 (+https://aivolution.pages.dev/webverify)',
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
         }
       });
