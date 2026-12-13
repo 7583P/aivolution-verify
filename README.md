@@ -1,5 +1,7 @@
 # AIVOLUTION Verify V1.6 — Open-Source Core (MIT)
 
+[[![M8ven Score](https://m8ven.ai/badge/mcp/7583p-aivolution-verify-fhmzwf?v=48d140ec3e3506b28713845f36179885)](https://m8ven.ai/mcp/7583p-aivolution-verify-fhmzwf?s=readme)]
+
 > **Created by Matias Games DEV** · *Intelligence creates value. Proof creates trust.*  
 > Deterministic verification for websites, software, video games, applications, and AI agents with offline-verifiable `Ed25519 + AIP v0.2 + in-toto/DSSE` proofs — **zero wallet, zero card, zero proprietary code upload required**.
 
