@@ -1,28 +1,33 @@
-# AIVOLUTION Verify V1.5 — Open-Source Core (MIT · Provisional Codename)
+# AIVOLUTION Verify V1.6 — Open-Source Core (MIT)
 
-> **Created by Matias Games DEV** · *The Intelligence Revolution* · *The Currency of Verifiable Intelligence*  
-> **Intelligence Creates Value. Proof Creates Trust.** · **Agents Work. Proof Verifies. AIV Pays.**  
-> Deterministic release gates, offline-verifiable `Ed25519 + AIP v0.2 + in-toto/DSSE` proofs, **WebVerify** (SSRF-hardened passive + local Chromium 4-viewport runner), **AppVerify** (static APK/AAB/EXE/PWA/.NET/Node.js analyzer), **GameVerify Advanced** (Unity/Godot/Unreal/WebGL FPS, 1%/0.1% low & stuttering gates), **Verify CLI**, **TypeScript SDK**, and a local **MCP Server** for Cursor/Claude — **zero wallet, zero card, zero private source upload required**.
+> **Created by Matias Games DEV** · *Intelligence creates value. Proof creates trust.*  
+> Deterministic verification for websites, software, video games, applications, and AI agents with offline-verifiable `Ed25519 + AIP v0.2 + in-toto/DSSE` proofs — **zero wallet, zero card, zero proprietary code upload required**.
+
+## Live Platform & Trust Center
+- **Official Web Platform:** https://aivolution.pages.dev
+- **Universal Verify:** https://aivolution.pages.dev/verify
+- **GameVerify Professional:** https://aivolution.pages.dev/gameverify
+- **Developer Center:** https://aivolution.pages.dev/developers
+- **Trust Center:** https://aivolution.pages.dev/trust
+- **External MCP Trust Listing:** [M8ven Trust Index — 7583P/aivolution-verify](https://m8ven.ai/mcp/7583p/aivolution-verify) *(11 read-only MCP tools indexed; publisher claim pending owner verification)*
 
 ## Included MIT Packages
+- `packages/verify-mcp`: Hardened local Stdio MCP server exposing **11 strictly read-only tools** with explicit MCP standard annotations (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint`, `openWorldHint: false`), strict JSON Schema (`additionalProperties: false`), transport-only `_meta.authToken`, and full automated test suite (`packages/verify-mcp/test/mcp.test.mjs`).
 - `packages/webverify`: SSRF-hardened passive HTML/SEO/WCAG/Security analyzer + local Chromium 4-viewport & Lab Core Web Vitals runner + JSON/MD/HTML exporter.
-- `packages/appverify`: Deterministic static analyzer for APK, AAB, EXE, PWA, .NET, and Node.js packages.
-- `packages/poi`: Proof of Intelligence Core, 6-Level Trust Model (`SELF_REPORTED` -> `HUMAN_REVIEWED`), Offline Ed25519 + AIP v0.2 + DSSE Verifier, and **GameVerify Advanced** engine.
+- `packages/appverify`: Deterministic static analyzer for APK, AAB, EXE, PWA, .NET, and Node.js packages (never executes untrusted binaries).
+- `packages/poi`: Proof of Intelligence Core, 6-Level Trust Model, Offline Ed25519 + AIP v0.2 + DSSE Verifier, and **GameVerify Professional** engine.
 - `packages/verify-cli`: Local deterministic runner (`aiv webverify <url>`, `aiv verify ...`, `aiv proof ...`) blocking path traversal, symlinks, NTFS ADS, and secret files.
-- `packages/verify-mcp`: Read-only local Stdio MCP server for Cursor / Claude / AI coding assistants.
 - `packages/security`, `packages/tokenomics`, `packages/agent-economy`, `packages/sdk`: Deterministic verification, security guards, economic modeling, and TypeScript SDK.
-- `docs/` & `examples/`: Public technical specifications (`WEBVERIFY_SPEC.md`, `APPVERIFY_SPEC.md`, `GAMEVERIFY_ADVANCED_SPEC.md`), GitHub Actions CI gate, and Unity GameVerify JSON fixture.
 
-## Quickstart
+## Quickstart (< 5 Minutes)
 ```bash
 npm install
 npm run build
-npm run aiv -- webverify https://example.com --mode passive
-npm run aiv -- webverify https://example.com --mode chromium
+npm test
+npm run aiv -- webverify https://aivolution.pages.dev --mode passive
 ```
 
-## Honest Status & Brand Notice
-- **Created by:** `Matias Games DEV` (independent creator brand; no unverified corporate registration).
-- `AIVOLUTION` / `AIV` are provisional working codenames during public beta.
-- Live Public Beta Workbench (Free Tier, `$0`): https://aivolution.pages.dev/verify
-- Not Mainnet Ready (`NOT_MAINNET_READY`) · Zero real billing (`SANDBOX_ONLY_NO_REAL_CHARGE`).
+## Honest Status & Attribution
+- **Created by:** `Matias Games DEV`
+- `AIVOLUTION` / `AIV` are provisional working names during public beta.
+- Free Public Beta (`$0`, billing disabled `SANDBOX_ONLY_NO_REAL_CHARGE`, `NOT_MAINNET_READY`).

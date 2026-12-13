@@ -34,86 +34,336 @@ import {
 } from '@aivolution/agent-economy';
 import { readSafeBoundedTextFile } from '@aivolution/verify-cli';
 
+export interface McpToolAnnotations {
+  title: string;
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+}
+
 export interface McpToolDefinition {
   name: string;
   description: string;
   readOnly: true;
+  annotations: McpToolAnnotations;
   inputSchema: Record<string, unknown>;
 }
 
+const ALLOWED_TEST_FORMATS = new Set(['junit', 'trx', 'nunit', 'unity', 'vitest', 'playwright', 'tap', 'json']);
+const ALLOWED_EXPORT_FORMATS = new Set(['json', 'md', 'html']);
+const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_MCP_ARGS_BYTES = 512_000;
+const MAX_MCP_NESTING_DEPTH = 16;
+
+function sanitizeDisplayStr(raw: unknown, fallback: string, maxLen = 160): string {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+function assertSafeValue(val: unknown, depth = 0): void {
+  if (depth > MAX_MCP_NESTING_DEPTH) {
+    throw new Error(`SECURITY_BLOCK: Argument nesting depth exceeds maximum bound (${MAX_MCP_NESTING_DEPTH}).`);
+  }
+  if (val === null || val === undefined || typeof val !== 'object') return;
+  if (Array.isArray(val)) {
+    if (val.length > 2000) {
+      throw new Error('SECURITY_BLOCK: Array argument exceeds maximum bound (2000 items).');
+    }
+    for (const item of val) assertSafeValue(item, depth + 1);
+    return;
+  }
+  const proto = Object.getPrototypeOf(val);
+  if (proto !== Object.prototype && proto !== null) {
+    throw new Error('SECURITY_BLOCK: Non-plain object rejected.');
+  }
+  for (const key of Object.keys(val as Record<string, unknown>)) {
+    if (FORBIDDEN_OBJECT_KEYS.has(key)) {
+      throw new Error(`SECURITY_BLOCK: Forbidden prototype-pollution key '${key}' rejected.`);
+    }
+    assertSafeValue((val as Record<string, unknown>)[key], depth + 1);
+  }
+}
+
+function assertToolArgsConform(tool: McpToolDefinition, args: Record<string, unknown>): void {
+  assertSafeValue(args, 0);
+  if ('authToken' in args) {
+    throw new Error('SECURITY_BLOCK: authToken must NEVER be supplied in LLM tool arguments; use _meta.authToken.');
+  }
+  const schema = tool.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
+  const allowedProps = new Set(Object.keys(schema.properties ?? {}));
+  for (const key of Object.keys(args)) {
+    if (!allowedProps.has(key)) {
+      throw new Error(`SECURITY_BLOCK: Unknown argument '${key}' rejected for tool '${tool.name}'.`);
+    }
+  }
+  for (const reqKey of schema.required ?? []) {
+    if (args[reqKey] === undefined || args[reqKey] === null) {
+      throw new Error(`Missing required argument '${reqKey}' for tool '${tool.name}'.`);
+    }
+  }
+  const serializedLen = Buffer.byteLength(JSON.stringify(args), 'utf8');
+  if (serializedLen > MAX_MCP_ARGS_BYTES) {
+    throw new Error(`SECURITY_BLOCK: Tool arguments exceed ${MAX_MCP_ARGS_BYTES} bytes bound.`);
+  }
+}
+
 /**
- * Audit V07-M1 fix: authToken is REMOVED from LLM tool argument schemas so tokens are
- * never leaked into LLM conversation context. Session authentication happens via `initialize`
- * or transport metadata (`params._meta.authToken`).
+ * Standard MCP tool definitions (V1.6 Hardened — M8ven & OpenAI directory compliant):
+ * - All 11 tools declare explicit boolean annotations: readOnlyHint, destructiveHint, idempotentHint, openWorldHint.
+ * - All 11 tools enforce strict JSON Schema (`additionalProperties: false`) and zero external network calls (`openWorldHint: false`).
+ * - authToken is strictly forbidden in LLM tool arguments (`params._meta.authToken` / `initialize` only).
  */
 export const AIVOLUTION_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'aiv_verify_proof_offline',
     description: 'Cryptographically verify an AIP v0.1 certificate offline (zero shell execution, zero external network).',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { proof: { type: 'object' }, proofPath: { type: 'string' } } }
+    annotations: {
+      title: 'Verify AIP Proof Offline',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        proof: { type: 'object', description: 'Inline AIVOLUTION Intelligence Proof JSON object.' },
+        proofPath: { type: 'string', maxLength: 512, description: 'Project-root confined relative path to an AIP proof JSON file.' }
+      }
+    }
   },
   {
     name: 'aiv_inspect_proof',
     description: 'Cryptographically verify and inspect trust tier, release gates, artifacts, limitations, and revocation state.',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { proof: { type: 'object' }, proofPath: { type: 'string' } } }
+    annotations: {
+      title: 'Inspect Verified AIP Proof',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        proof: { type: 'object', description: 'Inline AIVOLUTION Intelligence Proof JSON object.' },
+        proofPath: { type: 'string', maxLength: 512, description: 'Project-root confined relative path to an AIP proof JSON file.' }
+      }
+    }
   },
   {
     name: 'aiv_evaluate_release_gates',
     description: 'Evaluate an allowlisted or sanitized non-compensatory ReleaseGatePolicy against evidence (capped at SELF_REPORTED without verified proof).',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { policy: { type: ['string', 'object'] }, results: { type: 'object' } } }
+    annotations: {
+      title: 'Evaluate Non-Compensatory Release Gates',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        policy: { type: ['string', 'object'], description: 'Preset policy name or custom ReleaseGatePolicy object.' },
+        results: { type: 'object', description: 'VerificationResultsBundle evidence object.' }
+      }
+    }
   },
   {
     name: 'aiv_verify_game_telemetry',
     description: 'Run AIVOLUTION GameVerify on FPS, 1%/0.1% low, physics, bots, binaries, and baseline compatibility.',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { input: { type: 'object' } } }
+    annotations: {
+      title: 'Verify Game Performance & QA Telemetry',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['input'],
+      properties: {
+        input: { type: 'object', description: 'GameVerifyInput telemetry, test XML, binary hash, and baseline object.' }
+      }
+    }
   },
   {
     name: 'aiv_verify_test_report',
     description: 'Parse and validate a test report (junit/trx/nunit/unity/vitest/playwright/tap/json) with XXE & trivial-test guards.',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { format: { type: 'string' }, rawContent: { type: 'string' }, filePath: { type: 'string' } } }
+    annotations: {
+      title: 'Verify Multi-Format Test Report',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        format: {
+          type: 'string',
+          enum: ['junit', 'trx', 'nunit', 'unity', 'vitest', 'playwright', 'tap', 'json'],
+          description: 'Supported deterministic test report format.'
+        },
+        rawContent: { type: 'string', maxLength: 1_000_000, description: 'Inline raw XML/TAP/JSON test report text.' },
+        filePath: { type: 'string', maxLength: 512, description: 'Project-root confined relative path to test report.' }
+      }
+    }
   },
   {
     name: 'aiv_export_report',
     description: 'Verify and export a structured report in json, md, or html from a valid AIP certificate (read-only string return).',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { proof: { type: 'object' }, proofPath: { type: 'string' }, format: { type: 'string' }, projectName: { type: 'string' }, releaseVersion: { type: 'string' } } }
+    annotations: {
+      title: 'Export Verified Report (JSON/MD/HTML)',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        proof: { type: 'object', description: 'Inline AIVOLUTION Intelligence Proof JSON object.' },
+        proofPath: { type: 'string', maxLength: 512, description: 'Project-root confined relative path to an AIP proof JSON file.' },
+        format: { type: 'string', enum: ['json', 'md', 'html'], description: 'Output format (json, md, or html).' },
+        projectName: { type: 'string', maxLength: 160, description: 'Display project name.' },
+        releaseVersion: { type: 'string', maxLength: 80, description: 'Release version label.' }
+      }
+    }
   },
   {
     name: 'aiv_discover_agents',
     description: 'Discover non-revoked agents by specialization, capability, and max experimental price (read-only; registration is not certification).',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { candidates: { type: 'array' }, specialization: { type: 'string' }, capability: { type: 'string' }, maxPriceAiv: { type: 'number' } } }
+    annotations: {
+      title: 'Discover Verified Agent Manifests',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        candidates: { type: 'array', maxItems: 100, description: 'Array of signed AgentIdentityManifest objects.' },
+        specialization: { type: 'string', maxLength: 80 },
+        capability: { type: 'string', maxLength: 80 },
+        maxPriceAiv: { type: 'number', minimum: 0 }
+      }
+    }
   },
   {
     name: 'aiv_get_agent_card',
     description: 'Export A2A v1.0 Agent Card and ERC-8004 off-chain registration metadata for a manifest (read-only).',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { manifest: { type: 'object' } } }
+    annotations: {
+      title: 'Export A2A Agent Card & ERC-8004 Metadata',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['manifest'],
+      properties: {
+        manifest: { type: 'object', description: 'Signed AgentIdentityManifest object.' }
+      }
+    }
   },
   {
     name: 'aiv_select_best_agent',
     description: 'Run explainable deterministic Intelligent Orchestrator selection (tokenBalanceWeight = 0, conflict-of-interest guarded).',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { request: { type: 'object' }, candidates: { type: 'array' }, reputationEvents: { type: 'array' } } }
+    annotations: {
+      title: 'Select Best Agent Deterministically',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['request'],
+      properties: {
+        request: { type: 'object', description: 'Orchestration selection criteria object.' },
+        candidates: { type: 'array', maxItems: 100 },
+        reputationEvents: { type: 'array', maxItems: 1000 }
+      }
+    }
   },
   {
     name: 'aiv_create_task_draft',
     description: 'Validate and create an auditable Task Market draft specification (zero funds moved, zero external network).',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { taskId: { type: 'string' }, title: { type: 'string' }, description: { type: 'string' }, specialization: { type: 'string' }, requiredCapabilities: { type: 'array' }, requesterId: { type: 'string' }, requesterOwnerId: { type: 'string' }, requirements: { type: 'array' }, acceptanceCriteria: { type: 'array' }, maxBudgetAiv: { type: 'number' }, deadlineAt: { type: 'string' } } }
+    annotations: {
+      title: 'Create Task Market Draft Specification',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        taskId: { type: 'string', maxLength: 120 },
+        title: { type: 'string', maxLength: 160 },
+        description: { type: 'string', maxLength: 2000 },
+        specialization: { type: 'string', maxLength: 80 },
+        requiredCapabilities: { type: 'array', maxItems: 32 },
+        requesterId: { type: 'string', maxLength: 120 },
+        requesterOwnerId: { type: 'string', maxLength: 120 },
+        requirements: { type: 'array', maxItems: 32 },
+        acceptanceCriteria: { type: 'array', maxItems: 32 },
+        maxBudgetAiv: { type: 'number', minimum: 0 },
+        deadlineAt: { type: 'string', maxLength: 64 }
+      }
+    }
   },
   {
     name: 'aiv_request_settlement_authorization',
     description: 'Request deterministic Agent Wallet Policy authorization evaluation against host-configured read-only policy (NEVER accepts LLM policy overrides or human approval forgery; zero funds moved).',
     readOnly: true,
-    inputSchema: { type: 'object', properties: { request: { type: 'object' }, agent: { type: 'object' } } }
+    annotations: {
+      title: 'Evaluate Agent Spend Policy Authorization',
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    },
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['request'],
+      properties: {
+        request: { type: 'object', description: 'SpendRequest payload evaluated against host-pinned read-only policy.' },
+        agent: { type: 'object', description: 'Optional AgentIdentityManifest.' }
+      }
+    }
   }
 ] as const;
+
+const TOOL_MAP = new Map<string, McpToolDefinition>(AIVOLUTION_MCP_TOOLS.map((t) => [t.name, t]));
 
 export interface McpJsonRpcRequest {
   jsonrpc: '2.0';
@@ -130,7 +380,7 @@ export interface McpJsonRpcResponse {
 }
 
 /**
- * Fixed-length SHA-256 constant-time token comparison (fixes Audit V07-M1 timing length leak).
+ * Fixed-length SHA-256 constant-time token comparison (eliminates timing length leaks).
  */
 function safeTokenMatch(expected: string, provided: string): boolean {
   if (!expected || expected.length < 16 || typeof provided !== 'string' || provided.length === 0) {
@@ -142,9 +392,11 @@ function safeTokenMatch(expected: string, provided: string): boolean {
 }
 
 /**
- * Least-privilege local MCP handler (Audit V07-C2, H-1, M-1 hardened):
- * - Zero arbitrary shell execution.
+ * Least-privilege local MCP handler (V1.6 Hardened):
+ * - Zero arbitrary shell execution, zero external network egress, zero filesystem writes.
  * - Fixed-length SHA-256 constant-time session token auth via `initialize` or transport `_meta.authToken` (never in LLM tool args).
+ * - Explicit MCP tool annotations (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) on all 11 tools.
+ * - Strict schema allowlist (`additionalProperties: false`), prototype-pollution & depth/size bounds.
  * - Mandatory `verifyIntelligenceProof` before inspecting or exporting proofs.
  * - Strict projectRoot confinement via `readSafeBoundedTextFile`.
  */
@@ -173,7 +425,6 @@ export class AivolutionVerifyMcpHandler {
     }
 
     if (req.method === 'initialize') {
-      // Audit V08-L3 fix: read auth token exclusively from transport `_meta.authToken` and reject invalid token explicitly
       const meta = (req.params?._meta && typeof req.params._meta === 'object' ? req.params._meta : {}) as Record<string, unknown>;
       const initToken = String(meta.authToken ?? '');
       if (initToken.length > 0 && !safeTokenMatch(this.requiredToken, initToken)) {
@@ -190,17 +441,20 @@ export class AivolutionVerifyMcpHandler {
         jsonrpc: '2.0',
         id: req.id,
         result: {
-          protocolVersion: '2024-11-05',
-          serverInfo: { name: 'aivolution-verify-mcp', version: '0.8.0' },
+          protocolVersion: '2025-03-26',
+          serverInfo: { name: 'aivolution-verify-mcp', version: '1.6.0' },
           capabilities: { tools: { listChanged: false } },
           authenticated: this.sessionAuthenticated,
           securityPolicy: {
             arbitraryCommandExecution: false,
             directFinancialTransferExposed: false,
+            externalNetworkAccess: false,
+            filesystemWrites: false,
             tokenAuthRequired: true,
             tokenInLlmArgsForbidden: true,
             projectRootConfined: true,
             secretAccessBlocked: true,
+            strictSchemaValidation: true,
             hostPinnedWalletPoliciesOnly: true
           }
         }
@@ -218,7 +472,15 @@ export class AivolutionVerifyMcpHandler {
     if (req.method === 'tools/call') {
       const params = req.params ?? {};
       const toolName = String(params.name ?? '');
-      const args = (params.arguments && typeof params.arguments === 'object' ? params.arguments : {}) as Record<string, unknown>;
+      const rawArgs = params.arguments === undefined ? {} : params.arguments;
+      if (!rawArgs || typeof rawArgs !== 'object' || Array.isArray(rawArgs)) {
+        return {
+          jsonrpc: '2.0',
+          id: req.id,
+          error: { code: -32602, message: 'Invalid params: tool arguments must be a JSON object.' }
+        };
+      }
+      const args = rawArgs as Record<string, unknown>;
       const meta = (params._meta && typeof params._meta === 'object' ? params._meta : {}) as Record<string, unknown>;
       const transportToken = String(meta.authToken ?? '');
 
@@ -234,6 +496,11 @@ export class AivolutionVerifyMcpHandler {
       }
 
       try {
+        const toolDef = TOOL_MAP.get(toolName);
+        if (!toolDef) {
+          throw new Error(`SECURITY_BLOCK: Tool '${sanitizeDisplayStr(toolName, 'unknown', 64)}' is not in the allowlisted read-only verification set.`);
+        }
+        assertToolArgsConform(toolDef, args);
         const output = await this.executeAllowlistedTool(toolName, args);
         return {
           jsonrpc: '2.0',
@@ -244,10 +511,11 @@ export class AivolutionVerifyMcpHandler {
           }
         };
       } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
         return {
           jsonrpc: '2.0',
           id: req.id,
-          error: { code: -32002, message: err instanceof Error ? err.message : String(err) }
+          error: { code: -32002, message: sanitizeDisplayStr(msg, 'Tool execution rejected.', 400) }
         };
       }
     }
@@ -255,14 +523,16 @@ export class AivolutionVerifyMcpHandler {
     return {
       jsonrpc: '2.0',
       id: req.id,
-      error: { code: -32601, message: `Method not allowed or not found: ${req.method}` }
+      error: { code: -32601, message: `Method not allowed or not found: ${sanitizeDisplayStr(req.method, 'unknown', 64)}` }
     };
   }
 
   private loadProofFromArgs(args: Record<string, unknown>): AivolutionIntelligenceProof {
     if (typeof args.proofPath === 'string') {
       const raw = readSafeBoundedTextFile(this.projectRoot, args.proofPath, 256_000);
-      return JSON.parse(raw) as AivolutionIntelligenceProof;
+      const parsed = JSON.parse(raw) as unknown;
+      assertSafeValue(parsed, 0);
+      return parsed as AivolutionIntelligenceProof;
     }
     if (args.proof && typeof args.proof === 'object') {
       return args.proof as AivolutionIntelligenceProof;
@@ -279,7 +549,6 @@ export class AivolutionVerifyMcpHandler {
       }
       case 'aiv_inspect_proof': {
         const proof = this.loadProofFromArgs(args);
-        // Audit V07-C2 fix: always verify cryptographically before reporting trust level
         const verification = await verifyIntelligenceProof(proof);
         return {
           proofId: proof.proofId,
@@ -309,7 +578,6 @@ export class AivolutionVerifyMcpHandler {
             ? (getReleaseGatePreset(policyArg) ?? RELEASE_GATE_PRESETS['indie-software-default'])
             : sanitizeReleaseGatePolicy(policyArg as Partial<ReleaseGatePolicy>);
         const results = (args.results ?? {}) as VerificationResultsBundle;
-        // Audit V07-C2 fix: stateless MCP gate evaluation without verified proof is ALWAYS capped at SELF_REPORTED
         return evaluateReleaseGatePolicy({ policy, results, trustLevel: 'SELF_REPORTED' });
       }
       case 'aiv_verify_game_telemetry': {
@@ -322,24 +590,35 @@ export class AivolutionVerifyMcpHandler {
         });
       }
       case 'aiv_verify_test_report': {
-        const format = String(args.format ?? 'junit') as 'junit' | 'trx' | 'nunit' | 'unity' | 'vitest' | 'playwright' | 'tap' | 'json';
+        const fmtRaw = typeof args.format === 'string' ? args.format.trim().toLowerCase() : 'junit';
+        if (!ALLOWED_TEST_FORMATS.has(fmtRaw)) {
+          throw new Error(`SECURITY_BLOCK: Unsupported test report format '${sanitizeDisplayStr(fmtRaw, 'invalid', 32)}'.`);
+        }
+        const format = fmtRaw as 'junit' | 'trx' | 'nunit' | 'unity' | 'vitest' | 'playwright' | 'tap' | 'json';
         const rawContent =
           typeof args.filePath === 'string'
             ? readSafeBoundedTextFile(this.projectRoot, args.filePath, 1_000_000)
-            : String(args.rawContent ?? '');
+            : typeof args.rawContent === 'string'
+              ? args.rawContent
+              : '';
+        if (Buffer.byteLength(rawContent, 'utf8') > 1_000_000) {
+          throw new Error('SECURITY_BLOCK: Test report content exceeds 1 MB bound.');
+        }
         return runTestVerifier({ format, rawContent });
       }
       case 'aiv_export_report': {
         const proof = this.loadProofFromArgs(args);
-        // Audit V07-C2 fix: refuse to export reports from invalid/forged certificates
         const verification = await verifyIntelligenceProof(proof);
         if (!verification.valid) {
           throw new Error(`SECURITY_BLOCK: Cannot export report for invalid AIP certificate: ${verification.errors.join('; ')}`);
         }
-        const format = String(args.format ?? 'md').toLowerCase();
+        const format = typeof args.format === 'string' ? args.format.trim().toLowerCase() : 'md';
+        if (!ALLOWED_EXPORT_FORMATS.has(format)) {
+          throw new Error(`SECURITY_BLOCK: Unsupported export format '${sanitizeDisplayStr(format, 'invalid', 16)}'. Allowed: json, md, html.`);
+        }
         const input = {
-          projectName: String(args.projectName ?? proof.codeContext.repository ?? 'project'),
-          releaseVersion: String(args.releaseVersion ?? proof.codeContext.buildId ?? '0.7.0'),
+          projectName: sanitizeDisplayStr(args.projectName, proof.codeContext.repository ?? 'project', 160),
+          releaseVersion: sanitizeDisplayStr(args.releaseVersion, proof.codeContext.buildId ?? '1.6.0', 80),
           trustLevel: mapLegacyTrustTierToV07(proof.trustTier, proof.selfVerified, {
             hasSignature: verification.checks.signatureOk,
             executorId: proof.executor.id
@@ -352,16 +631,17 @@ export class AivolutionVerifyMcpHandler {
         return { format: 'md', content: exportVerificationReportMarkdown(input) };
       }
       case 'aiv_discover_agents': {
-        // Audit V08-H8 fix: bound candidate count & verify cryptographic manifest + SSRF endpoint on every candidate
         const rawCandidates = Array.isArray(args.candidates) ? (args.candidates as AgentIdentityManifest[]).slice(0, 100) : [];
         const spec = typeof args.specialization === 'string' ? args.specialization : undefined;
         const cap = typeof args.capability === 'string' ? args.capability.trim().toLowerCase() : undefined;
-        const maxPrice = typeof args.maxPriceAiv === 'number' && Number.isFinite(args.maxPriceAiv) ? args.maxPriceAiv : undefined;
+        const maxPrice = typeof args.maxPriceAiv === 'number' && Number.isFinite(args.maxPriceAiv) && args.maxPriceAiv >= 0 ? args.maxPriceAiv : undefined;
         const filtered: AgentIdentityManifest[] = [];
         for (const m of rawCandidates) {
           if (!m || !m.economicLimits || m.status !== 'ACTIVE' || m.revocation?.revoked) continue;
           const v = await verifyAgentManifest(m);
           if (!v.valid) continue;
+          const ep = validateAuthorizedEndpoint(m.authorizedEndpoint);
+          if (!ep.valid) continue;
           if (spec && m.specialization !== spec) continue;
           if (cap && !m.declaredCapabilities?.includes(cap)) continue;
           if (maxPrice !== undefined && m.economicLimits.pricePerTaskAiv > maxPrice) continue;
@@ -388,7 +668,6 @@ export class AivolutionVerifyMcpHandler {
           throw new Error('Agent manifest object is required.');
         }
         const manifest = args.manifest as AgentIdentityManifest;
-        // Audit V08-H8 fix: verify signature & SSRF endpoint before exporting A2A Card / ERC-8004
         const v = await verifyAgentManifest(manifest);
         if (!v.valid) {
           throw new Error(`SECURITY_BLOCK: Invalid or forged agent manifest: ${v.errors.join('; ')}`);
@@ -409,7 +688,7 @@ export class AivolutionVerifyMcpHandler {
         const rawCandidates = Array.isArray(args.candidates) ? (args.candidates as AgentIdentityManifest[]).slice(0, 100) : [];
         const verifiedCandidates: AgentIdentityManifest[] = [];
         for (const m of rawCandidates) {
-          if (m && (await verifyAgentManifest(m)).valid) {
+          if (m && (await verifyAgentManifest(m)).valid && validateAuthorizedEndpoint(m.authorizedEndpoint).valid) {
             verifiedCandidates.push(m);
           }
         }
@@ -421,22 +700,28 @@ export class AivolutionVerifyMcpHandler {
         });
       }
       case 'aiv_create_task_draft': {
+        const maxBudget = Number(args.maxBudgetAiv ?? 20);
+        if (!Number.isFinite(maxBudget) || maxBudget < 0) {
+          throw new Error('SECURITY_BLOCK: maxBudgetAiv must be a finite non-negative number.');
+        }
         return createMarketTask({
-          taskId: String(args.taskId ?? `task_mcp_${Date.now()}`),
-          title: String(args.title ?? 'MCP Requested Task'),
-          description: String(args.description ?? 'Task draft created via least-privilege MCP.'),
-          specialization: String(args.specialization ?? 'software-verify') as AgentSpecialization,
+          taskId: sanitizeDisplayStr(args.taskId, `task_mcp_${Date.now()}`, 120),
+          title: sanitizeDisplayStr(args.title, 'MCP Requested Task', 160),
+          description: sanitizeDisplayStr(args.description, 'Task draft created via least-privilege MCP.', 2000),
+          specialization: sanitizeDisplayStr(args.specialization, 'software-verify', 80) as AgentSpecialization,
           requiredCapabilities: Array.isArray(args.requiredCapabilities)
-            ? args.requiredCapabilities.map(String)
+            ? args.requiredCapabilities.slice(0, 32).map((s) => sanitizeDisplayStr(s, 'build-verify', 80))
             : ['build-verify'],
-          requesterId: String(args.requesterId ?? 'mcp_requester'),
-          requesterOwnerId: String(args.requesterOwnerId ?? 'mcp_owner'),
-          requirements: Array.isArray(args.requirements) ? args.requirements.map(String) : ['Verifiable output'],
+          requesterId: sanitizeDisplayStr(args.requesterId, 'mcp_requester', 120),
+          requesterOwnerId: sanitizeDisplayStr(args.requesterOwnerId, 'mcp_owner', 120),
+          requirements: Array.isArray(args.requirements)
+            ? args.requirements.slice(0, 32).map((s) => sanitizeDisplayStr(s, 'Verifiable output', 200))
+            : ['Verifiable output'],
           acceptanceCriteria: Array.isArray(args.acceptanceCriteria)
-            ? args.acceptanceCriteria.map(String)
+            ? args.acceptanceCriteria.slice(0, 32).map((s) => sanitizeDisplayStr(s, 'Valid AIP v0.1 certificate', 200))
             : ['Valid AIP v0.1 certificate'],
-          maxBudgetAiv: Number(args.maxBudgetAiv ?? 20),
-          deadlineAt: String(args.deadlineAt ?? new Date(Date.now() + 86_400_000).toISOString())
+          maxBudgetAiv: maxBudget,
+          deadlineAt: sanitizeDisplayStr(args.deadlineAt, new Date(Date.now() + 86_400_000).toISOString(), 64)
         });
       }
       case 'aiv_request_settlement_authorization': {
@@ -444,12 +729,10 @@ export class AivolutionVerifyMcpHandler {
           throw new Error('Spend request object is required.');
         }
         const rawReq = args.request as SpendRequest;
-        // Audit V08-H8 fix: NEVER accept mutable policy or humanApprovalRecord from LLM args!
-        // Always load the host-pinned read-only policy for rawReq.agentId and strip humanApprovalRecord.
         const hostPolicy = this.hostWalletPolicies.get(String(rawReq.agentId ?? ''));
         if (!hostPolicy) {
           throw new Error(
-            `SECURITY_BLOCK: No host-pinned AgentWalletPolicy registered for '${String(rawReq.agentId ?? '')}'. LLMs cannot supply or override wallet policies.`
+            `SECURITY_BLOCK: No host-pinned AgentWalletPolicy registered for '${sanitizeDisplayStr(rawReq.agentId, 'unknown', 80)}'. LLMs cannot supply or override wallet policies.`
           );
         }
         const sanitizedRequest: SpendRequest = {
@@ -470,7 +753,7 @@ export class AivolutionVerifyMcpHandler {
         };
       }
       default:
-        throw new Error(`SECURITY_BLOCK: Tool '${name}' is not in the allowlisted read-only verification set.`);
+        throw new Error(`SECURITY_BLOCK: Tool '${sanitizeDisplayStr(name, 'unknown', 64)}' is not in the allowlisted read-only verification set.`);
     }
   }
 }

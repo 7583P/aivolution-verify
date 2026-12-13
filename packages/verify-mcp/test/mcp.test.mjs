@@ -1,0 +1,320 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  AIVOLUTION_MCP_TOOLS,
+  AivolutionVerifyMcpHandler
+} from '../dist/index.js';
+import {
+  computePoiScore,
+  createIntelligenceProof,
+  generatePoiSigner,
+  runArtifactIntegrityVerifier,
+  runBuildVerifier,
+  runSecurityVerifier,
+  runTestVerifier,
+  sha256Hex
+} from '@aivolution/poi';
+import {
+  createAgentManifest,
+  createDefaultWalletPolicy
+} from '@aivolution/agent-economy';
+
+const TEST_TOKEN = 'aiv_mcp_test_token_v16_hardened_32ch';
+
+async function createSampleProof() {
+  const signer = await generatePoiSigner();
+  const sha = await sha256Hex('sample-binary-v16');
+  const artifacts = [{ path: 'dist/index.js', sha256: sha, sizeBytes: 17, role: 'build_output' }];
+  const build = runBuildVerifier({ exitCode: 0, errorCount: 0, warningCount: 0, durationMs: 1200, artifactsProduced: 1 });
+  const tests = runTestVerifier({
+    format: 'junit',
+    rawContent: '<testsuite name="core" tests="2" failures="0"><testcase name="a"/><testcase name="b"/></testsuite>'
+  });
+  const security = runSecurityVerifier({ secretsDetected: 0, sbomPresent: true, sbomComponentCount: 10 });
+  const artifactIntegrity = await runArtifactIntegrityVerifier({
+    declaredArtifacts: artifacts,
+    observedArtifacts: [{ path: 'dist/index.js', sha256: sha, sizeBytes: 17 }]
+  });
+  const requirements = [
+    { id: 'R1', description: 'Build', mandatory: true, status: 'PASS' },
+    { id: 'R2', description: 'Tests', mandatory: true, status: 'PASS' }
+  ];
+  const trustTier = 'CI_ATTESTED';
+  const score = computePoiScore({
+    results: { build, tests, security, artifactIntegrity },
+    requirements,
+    trustTier,
+    reproducibilityLevel: 'REPRODUCED_LOCAL'
+  });
+  return createIntelligenceProof({
+    taskId: 'task_mcp_suite_001',
+    requester: { id: 'req_dev', type: 'human' },
+    executor: { id: 'exec_local', type: 'local_runner' },
+    verifier: { id: 'verifier_ci', type: 'ci_runner' },
+    signer,
+    trustTier,
+    requirements,
+    acceptanceCriteria: ['Build', 'Tests'],
+    inputsSha256: await sha256Hex('in-v16'),
+    outputsSha256: sha,
+    artifacts,
+    codeContext: { repository: '7583P/aivolution-verify', commitSha: 'abcdef1234567890', buildId: '1.6.0' },
+    environment: { os: 'win32', arch: 'x64', runtime: 'node 22', toolVersions: { poi: '1.6.0' }, isolated: false },
+    verificationResults: { build, tests, security, artifactIntegrity },
+    score,
+    reproducibilityLevel: 'REPRODUCED_LOCAL',
+    limitations: ['Deterministic test fixture proof']
+  });
+}
+
+async function createSampleAgent(endpoint = 'https://aivolution.pages.dev/api/agent-hook') {
+  const signer = await generatePoiSigner();
+  return createAgentManifest({
+    agentId: 'agt_mcp_verifier_01',
+    name: 'MCP Deterministic Verifier',
+    description: 'Read-only deterministic verification agent',
+    ownerId: 'own_matias_dev',
+    ownerName: 'Matias Games DEV',
+    signer,
+    specialization: 'software-verify',
+    declaredCapabilities: ['build-verify', 'test-verify'],
+    verifiedCapabilities: ['build-verify'],
+    authorizedEndpoint: endpoint
+  });
+}
+
+test('MCP tools/list exposes all 11 tools with explicit boolean standard annotations and strict schemas', async () => {
+  const mcp = new AivolutionVerifyMcpHandler({ projectRoot: process.cwd(), requiredToken: TEST_TOKEN });
+  const listRes = await mcp.handleRequest({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+  const tools = listRes.result.tools;
+  assert.equal(tools.length, 11);
+  for (const tool of tools) {
+    assert.equal(tool.readOnly, true);
+    assert.equal(typeof tool.annotations?.title, 'string');
+    assert.equal(tool.annotations.readOnlyHint, true, `${tool.name} must set readOnlyHint=true`);
+    assert.equal(tool.annotations.destructiveHint, false, `${tool.name} must set destructiveHint=false`);
+    assert.equal(typeof tool.annotations.idempotentHint, 'boolean', `${tool.name} must set boolean idempotentHint`);
+    assert.equal(tool.annotations.openWorldHint, false, `${tool.name} must set openWorldHint=false`);
+    assert.equal(tool.inputSchema.additionalProperties, false, `${tool.name} must set additionalProperties=false`);
+  }
+});
+
+test('MCP authentication, prototype pollution, unknown tool, and path traversal protections fail closed', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aiv-mcp-sec-'));
+  try {
+    fs.writeFileSync(path.join(tmpDir, '.env'), 'SECRET=do_not_read\n', 'utf8');
+    assert.throws(() => new AivolutionVerifyMcpHandler({ projectRoot: tmpDir, requiredToken: 'short' }));
+
+    const mcp = new AivolutionVerifyMcpHandler({ projectRoot: tmpDir, requiredToken: TEST_TOKEN });
+
+    const unauth = await mcp.handleRequest({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'aiv_verify_proof_offline', arguments: {} }
+    });
+    assert.equal(unauth.error?.code, -32001);
+
+    const badInit = await mcp.handleRequest({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'initialize',
+      params: { _meta: { authToken: 'wrong_token_1234567890' } }
+    });
+    assert.equal(badInit.error?.code, -32001);
+
+    const okInit = await mcp.handleRequest({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'initialize',
+      params: { _meta: { authToken: TEST_TOKEN } }
+    });
+    assert.equal(okInit.result.authenticated, true);
+    assert.equal(okInit.result.securityPolicy.externalNetworkAccess, false);
+    assert.equal(okInit.result.securityPolicy.filesystemWrites, false);
+
+    const tokenInArgs = await mcp.handleRequest({
+      jsonrpc: '2.0',
+      id: 5,
+      method: 'tools/call',
+      params: { name: 'aiv_verify_proof_offline', arguments: { authToken: TEST_TOKEN } }
+    });
+    assert.match(tokenInArgs.error?.message ?? '', /SECURITY_BLOCK/);
+
+    const protoPayload = JSON.parse('{"results":{"__proto__":{"polluted":true}}}');
+    const protoRes = await mcp.handleRequest({
+      jsonrpc: '2.0',
+      id: 6,
+      method: 'tools/call',
+      params: { name: 'aiv_evaluate_release_gates', arguments: protoPayload }
+    });
+    assert.match(protoRes.error?.message ?? '', /SECURITY_BLOCK/);
+
+    const unknownRes = await mcp.handleRequest({
+      jsonrpc: '2.0',
+      id: 7,
+      method: 'tools/call',
+      params: { name: 'exec_shell', arguments: {} }
+    });
+    assert.match(unknownRes.error?.message ?? '', /SECURITY_BLOCK/);
+
+    const travRes = await mcp.handleRequest({
+      jsonrpc: '2.0',
+      id: 8,
+      method: 'tools/call',
+      params: { name: 'aiv_verify_proof_offline', arguments: { proofPath: '../../etc/passwd' } }
+    });
+    assert.ok(travRes.error);
+
+    const envRes = await mcp.handleRequest({
+      jsonrpc: '2.0',
+      id: 9,
+      method: 'tools/call',
+      params: { name: 'aiv_verify_test_report', arguments: { format: 'junit', filePath: '.env' } }
+    });
+    assert.ok(envRes.error);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('All 11 declared MCP tools execute deterministically and enforce cryptographic & SSRF guards', async () => {
+  const proof = await createSampleProof();
+  const agent = await createSampleAgent('https://aivolution.pages.dev/api/agent-hook');
+  const ssrfAgent = { ...agent, authorizedEndpoint: 'http://127.0.0.1:8080/internal' };
+  const policy = createDefaultWalletPolicy({
+    agentId: agent.agentId,
+    ownerId: 'own_matias_dev',
+    maxPerTaskAiv: 50,
+    humanApprovalThresholdAiv: 20
+  });
+
+  const mcp = new AivolutionVerifyMcpHandler({
+    projectRoot: process.cwd(),
+    requiredToken: TEST_TOKEN,
+    walletPolicies: [policy]
+  });
+  await mcp.handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { _meta: { authToken: TEST_TOKEN } } });
+
+  const call = async (name, args) =>
+    mcp.handleRequest({ jsonrpc: '2.0', id: name, method: 'tools/call', params: { name, arguments: args } });
+
+  // 1. aiv_verify_proof_offline
+  const r1 = await call('aiv_verify_proof_offline', { proof });
+  assert.equal(r1.result.structuredContent.valid, true);
+
+  // 2. aiv_inspect_proof
+  const r2 = await call('aiv_inspect_proof', { proof });
+  assert.equal(r2.result.structuredContent.cryptographicallyValid, true);
+
+  // 3. aiv_evaluate_release_gates
+  const r3 = await call('aiv_evaluate_release_gates', {
+    policy: 'indie-software-default',
+    results: { build: { status: 'PASS', exitCode: 0, errorCount: 0, warningCount: 0, durationMs: 500, issues: [], summary: 'ok' } }
+  });
+  assert.ok(r3.result.structuredContent);
+
+  // 4. aiv_verify_game_telemetry
+  const r4 = await call('aiv_verify_game_telemetry', {
+    input: {
+      context: {
+        gameName: 'TestGame',
+        gameVersion: '1.0.0',
+        engine: 'Unity 6000.3',
+        engineFamily: 'unity',
+        platform: 'windows-x64',
+        hardwareProfile: { cpu: 'i5', gpu: 'GTX 1650', ramGb: 16, os: 'Windows 11' },
+        resolution: '1920x1080',
+        graphicsPreset: 'high',
+        sceneOrBenchmark: 'BenchmarkScene',
+        durationSeconds: 30
+      },
+      build: { exitCode: 0, errorCount: 0, warningCount: 0, durationMs: 1000 },
+      performance: {
+        fpsAvg: 62,
+        fpsOnePercentLow: 45,
+        fpsZeroPointOnePercentLow: 38,
+        frameTimeMsAvg: 16.1,
+        memoryMbPeak: 512,
+        runtimeErrorsCount: 0,
+        crashCount: 0
+      }
+    }
+  });
+  assert.equal(r4.result.structuredContent.status, 'PASS');
+
+  // 5. aiv_verify_test_report
+  const r5 = await call('aiv_verify_test_report', {
+    format: 'junit',
+    rawContent: '<testsuite name="s" tests="1" failures="0"><testcase name="t1"/></testsuite>'
+  });
+  assert.equal(r5.result.structuredContent.passed, 1);
+  const r5BadFmt = await call('aiv_verify_test_report', { format: 'shell', rawContent: 'x' });
+  assert.match(r5BadFmt.error?.message ?? '', /SECURITY_BLOCK/);
+
+  // 6. aiv_export_report
+  const r6 = await call('aiv_export_report', { proof, format: 'md', projectName: 'AIVOLUTION', releaseVersion: '1.6.0' });
+  assert.equal(r6.result.structuredContent.format, 'md');
+  const r6Bad = await call('aiv_export_report', { proof, format: 'exe' });
+  assert.match(r6Bad.error?.message ?? '', /SECURITY_BLOCK/);
+
+  // 7. aiv_discover_agents (excludes tampered/SSRF agent)
+  const r7 = await call('aiv_discover_agents', {
+    candidates: [agent, ssrfAgent],
+    specialization: 'software-verify'
+  });
+  assert.equal(r7.result.structuredContent.total, 1);
+
+  // 8. aiv_get_agent_card
+  const r8 = await call('aiv_get_agent_card', { manifest: agent });
+  assert.ok(r8.result.structuredContent.a2aAgentCard);
+  const r8Ssrf = await call('aiv_get_agent_card', { manifest: ssrfAgent });
+  assert.match(r8Ssrf.error?.message ?? '', /SECURITY_BLOCK/);
+
+  // 9. aiv_select_best_agent
+  const r9 = await call('aiv_select_best_agent', {
+    request: {
+      taskId: 't_orch_1',
+      requesterId: 'req_1',
+      requesterOwnerId: 'own_req',
+      specialization: 'software-verify',
+      requiredCapabilities: ['build-verify'],
+      maxBudgetAiv: 20
+    },
+    candidates: [agent],
+    reputationEvents: []
+  });
+  assert.ok(r9.result.structuredContent);
+
+  // 10. aiv_create_task_draft
+  const r10 = await call('aiv_create_task_draft', {
+    taskId: 'task_draft_1',
+    title: 'Verify release build',
+    description: 'Run deterministic checks',
+    specialization: 'software-verify',
+    maxBudgetAiv: 15
+  });
+  assert.equal(r10.result.structuredContent.taskId, 'task_draft_1');
+
+  // 11. aiv_request_settlement_authorization
+  const r11 = await call('aiv_request_settlement_authorization', {
+    request: {
+      requestId: 'req_spend_1',
+      agentId: agent.agentId,
+      taskId: 'task_draft_1',
+      recipientId: 'agt_peer',
+      service: 'software-verify',
+      amountAiv: 25,
+      requestedBy: agent.agentId,
+      requestedAt: new Date().toISOString(),
+      humanApprovalRecord: { approverId: 'forged', approvedAt: new Date().toISOString(), note: 'spoof' }
+    }
+  });
+  assert.equal(r11.result.structuredContent.settlementExecuted, false);
+  assert.equal(r11.result.structuredContent.decision, 'REQUIRES_HUMAN_APPROVAL');
+
+  assert.equal(AIVOLUTION_MCP_TOOLS.length, 11);
+});
