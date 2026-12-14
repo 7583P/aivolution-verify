@@ -121,7 +121,7 @@ function assertToolArgsConform(tool: McpToolDefinition, args: Record<string, unk
 export const AIVOLUTION_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'aiv_verify_proof_offline',
-    description: 'Cryptographically verify an AIP v0.1 certificate offline (zero shell execution, zero external network).',
+    description: 'Cryptographically verify an AIP v0.1/v0.2 Ed25519 certificate offline (zero shell execution, zero external network).',
     readOnly: true,
     annotations: {
       title: 'Verify AIP Proof Offline',
@@ -391,11 +391,344 @@ function safeTokenMatch(expected: string, provided: string): boolean {
   return timingSafeEqual(digestA, digestB);
 }
 
+export interface McpToolExecutionContext {
+  projectRoot: string;
+  hostWalletPolicies: Map<string, AgentWalletPolicy>;
+}
+
+export type McpToolHandler = (
+  args: Record<string, unknown>,
+  ctx: McpToolExecutionContext
+) => Promise<unknown>;
+
+function loadProofFromArgs(args: Record<string, unknown>, projectRoot: string): AivolutionIntelligenceProof {
+  if (typeof args.proofPath === 'string') {
+    const raw = readSafeBoundedTextFile(projectRoot, args.proofPath, 256_000);
+    const parsed = JSON.parse(raw) as unknown;
+    assertSafeValue(parsed, 0);
+    return parsed as AivolutionIntelligenceProof;
+  }
+  if (args.proof && typeof args.proof === 'object') {
+    return args.proof as AivolutionIntelligenceProof;
+  }
+  throw new Error('Either proof object or confined proofPath is required.');
+}
+
+/** 1. Handler for aiv_verify_proof_offline (read-only cryptographic Ed25519 verification). */
+export async function handleAivVerifyProofOffline(
+  args: Record<string, unknown>,
+  ctx: McpToolExecutionContext
+): Promise<unknown> {
+  const proof = loadProofFromArgs(args, ctx.projectRoot);
+  const verification = await verifyIntelligenceProof(proof);
+  return { proofId: proof.proofId, outcome: proof.outcome, ...verification };
+}
+
+/** 2. Handler for aiv_inspect_proof (verifies signature before exposing trust tier and gates). */
+export async function handleAivInspectProof(
+  args: Record<string, unknown>,
+  ctx: McpToolExecutionContext
+): Promise<unknown> {
+  const proof = loadProofFromArgs(args, ctx.projectRoot);
+  const verification = await verifyIntelligenceProof(proof);
+  return {
+    proofId: proof.proofId,
+    taskId: proof.taskId,
+    cryptographicallyValid: verification.valid,
+    verificationErrors: verification.errors,
+    outcome: verification.valid ? proof.outcome : 'REJECTED',
+    trustTier: proof.trustTier,
+    v07TrustLevel: verification.valid
+      ? mapLegacyTrustTierToV07(proof.trustTier, proof.selfVerified, {
+          hasSignature: verification.checks.signatureOk,
+          executorId: proof.executor.id
+        })
+      : 'SELF_REPORTED',
+    selfVerified: proof.selfVerified,
+    coverage: proof.verificationCoverage,
+    releaseGates: proof.score.releaseGates,
+    artifactsCount: proof.artifacts.length,
+    limitations: proof.limitations,
+    revocation: proof.revocation
+  };
+}
+
+/** 3. Handler for aiv_evaluate_release_gates (pure deterministic release-gate policy evaluation). */
+export async function handleAivEvaluateReleaseGates(
+  args: Record<string, unknown>,
+  _ctx: McpToolExecutionContext
+): Promise<unknown> {
+  const policyArg = args.policy ?? 'indie-software-default';
+  const policy: ReleaseGatePolicy =
+    typeof policyArg === 'string'
+      ? (getReleaseGatePreset(policyArg) ?? RELEASE_GATE_PRESETS['indie-software-default'])
+      : sanitizeReleaseGatePolicy(policyArg as Partial<ReleaseGatePolicy>);
+  const results = (args.results ?? {}) as VerificationResultsBundle;
+  return evaluateReleaseGatePolicy({ policy, results, trustLevel: 'SELF_REPORTED' });
+}
+
+/** 4. Handler for aiv_verify_game_telemetry (pure deterministic GameVerify telemetry evaluator). */
+export async function handleAivVerifyGameTelemetry(
+  args: Record<string, unknown>,
+  _ctx: McpToolExecutionContext
+): Promise<unknown> {
+  if (!args.input || typeof args.input !== 'object') {
+    throw new Error('GameVerify input object is required.');
+  }
+  return runGameVerifier({
+    ...(args.input as GameVerifyInput),
+    evidenceOrigin: 'EXECUTOR_REPORTED'
+  });
+}
+
+/** 5. Handler for aiv_verify_test_report (confined read-only test report parser with XXE guards). */
+export async function handleAivVerifyTestReport(
+  args: Record<string, unknown>,
+  ctx: McpToolExecutionContext
+): Promise<unknown> {
+  const fmtRaw = typeof args.format === 'string' ? args.format.trim().toLowerCase() : 'junit';
+  if (!ALLOWED_TEST_FORMATS.has(fmtRaw)) {
+    throw new Error(`SECURITY_BLOCK: Unsupported test report format '${sanitizeDisplayStr(fmtRaw, 'invalid', 32)}'.`);
+  }
+  const format = fmtRaw as 'junit' | 'trx' | 'nunit' | 'unity' | 'vitest' | 'playwright' | 'tap' | 'json';
+  const rawContent =
+    typeof args.filePath === 'string'
+      ? readSafeBoundedTextFile(ctx.projectRoot, args.filePath, 1_000_000)
+      : typeof args.rawContent === 'string'
+        ? args.rawContent
+        : '';
+  if (Buffer.byteLength(rawContent, 'utf8') > 1_000_000) {
+    throw new Error('SECURITY_BLOCK: Test report content exceeds 1 MB bound.');
+  }
+  return runTestVerifier({ format, rawContent });
+}
+
+/** 6. Handler for aiv_export_report (verifies AIP proof and renders in-memory JSON/MD/HTML string; zero disk writes). */
+export async function handleAivExportReport(
+  args: Record<string, unknown>,
+  ctx: McpToolExecutionContext
+): Promise<unknown> {
+  const proof = loadProofFromArgs(args, ctx.projectRoot);
+  const verification = await verifyIntelligenceProof(proof);
+  if (!verification.valid) {
+    throw new Error(`SECURITY_BLOCK: Cannot export report for invalid AIP certificate: ${verification.errors.join('; ')}`);
+  }
+  const format = typeof args.format === 'string' ? args.format.trim().toLowerCase() : 'md';
+  if (!ALLOWED_EXPORT_FORMATS.has(format)) {
+    throw new Error(`SECURITY_BLOCK: Unsupported export format '${sanitizeDisplayStr(format, 'invalid', 16)}'. Allowed: json, md, html.`);
+  }
+  const input = {
+    projectName: sanitizeDisplayStr(args.projectName, proof.codeContext.repository ?? 'project', 160),
+    releaseVersion: sanitizeDisplayStr(args.releaseVersion, proof.codeContext.buildId ?? '1.7.0', 80),
+    trustLevel: mapLegacyTrustTierToV07(proof.trustTier, proof.selfVerified, {
+      hasSignature: verification.checks.signatureOk,
+      executorId: proof.executor.id
+    }),
+    proof,
+    revoked: proof.revocation.status === 'REVOKED'
+  };
+  if (format === 'json') return buildStructuredReportJson(input);
+  if (format === 'html') return { format: 'html', content: exportVerificationReportHtml(input) };
+  return { format: 'md', content: exportVerificationReportMarkdown(input) };
+}
+
+/** 7. Handler for aiv_discover_agents (verifies Ed25519 signatures and SSRF-safe endpoints offline). */
+export async function handleAivDiscoverAgents(
+  args: Record<string, unknown>,
+  _ctx: McpToolExecutionContext
+): Promise<unknown> {
+  const rawCandidates = Array.isArray(args.candidates) ? (args.candidates as AgentIdentityManifest[]).slice(0, 100) : [];
+  const spec = typeof args.specialization === 'string' ? args.specialization : undefined;
+  const cap = typeof args.capability === 'string' ? args.capability.trim().toLowerCase() : undefined;
+  const maxPrice = typeof args.maxPriceAiv === 'number' && Number.isFinite(args.maxPriceAiv) && args.maxPriceAiv >= 0 ? args.maxPriceAiv : undefined;
+  const filtered: AgentIdentityManifest[] = [];
+  for (const m of rawCandidates) {
+    if (!m || !m.economicLimits || m.status !== 'ACTIVE' || m.revocation?.revoked) continue;
+    const v = await verifyAgentManifest(m);
+    if (!v.valid) continue;
+    const ep = validateAuthorizedEndpoint(m.authorizedEndpoint);
+    if (!ep.valid) continue;
+    if (spec && m.specialization !== spec) continue;
+    if (cap && !m.declaredCapabilities?.includes(cap)) continue;
+    if (maxPrice !== undefined && m.economicLimits.pricePerTaskAiv > maxPrice) continue;
+    filtered.push(m);
+  }
+  return {
+    protocol: AGENT_ECONOMY_PROTOCOL_VERSION,
+    disclaimer: NETWORK_REGISTRATION_DISCLAIMER,
+    total: filtered.length,
+    agents: filtered.map((m) => ({
+      agentId: m.agentId,
+      name: m.name,
+      specialization: m.specialization,
+      declaredCapabilities: m.declaredCapabilities,
+      verifiedCapabilities: m.verifiedCapabilities,
+      pricePerTaskAiv: m.economicLimits.pricePerTaskAiv,
+      availability: m.availability,
+      isDemo: m.isDemo
+    }))
+  };
+}
+
+/** 8. Handler for aiv_get_agent_card (verifies Ed25519 manifest & SSRF guard before returning A2A/ERC-8004 card). */
+export async function handleAivGetAgentCard(
+  args: Record<string, unknown>,
+  _ctx: McpToolExecutionContext
+): Promise<unknown> {
+  if (!args.manifest || typeof args.manifest !== 'object') {
+    throw new Error('Agent manifest object is required.');
+  }
+  const manifest = args.manifest as AgentIdentityManifest;
+  const v = await verifyAgentManifest(manifest);
+  if (!v.valid) {
+    throw new Error(`SECURITY_BLOCK: Invalid or forged agent manifest: ${v.errors.join('; ')}`);
+  }
+  const ep = validateAuthorizedEndpoint(manifest.authorizedEndpoint);
+  if (!ep.valid) {
+    throw new Error(`SECURITY_BLOCK: ${ep.error}`);
+  }
+  return {
+    a2aAgentCard: exportA2AAgentCard(manifest),
+    erc8004Registration: exportErc8004Registration(manifest)
+  };
+}
+
+/** 9. Handler for aiv_select_best_agent (deterministic verified-agent ranking with tokenBalanceWeight=0). */
+export async function handleAivSelectBestAgent(
+  args: Record<string, unknown>,
+  _ctx: McpToolExecutionContext
+): Promise<unknown> {
+  if (!args.request || typeof args.request !== 'object') {
+    throw new Error('Orchestration request object is required.');
+  }
+  const rawCandidates = Array.isArray(args.candidates) ? (args.candidates as AgentIdentityManifest[]).slice(0, 100) : [];
+  const verifiedCandidates: AgentIdentityManifest[] = [];
+  for (const m of rawCandidates) {
+    if (m && (await verifyAgentManifest(m)).valid && validateAuthorizedEndpoint(m.authorizedEndpoint).valid) {
+      verifiedCandidates.push(m);
+    }
+  }
+  const events = Array.isArray(args.reputationEvents) ? (args.reputationEvents as ReputationEventV2[]).slice(0, 1000) : [];
+  return selectBestAgents({
+    request: args.request as Parameters<typeof selectBestAgents>[0]['request'],
+    candidates: verifiedCandidates,
+    reputationEvents: events
+  });
+}
+
+/** 10. Handler for aiv_create_task_draft (pure in-memory task specification draft; zero settlement or writes). */
+export async function handleAivCreateTaskDraft(
+  args: Record<string, unknown>,
+  _ctx: McpToolExecutionContext
+): Promise<unknown> {
+  const maxBudget = Number(args.maxBudgetAiv ?? 20);
+  if (!Number.isFinite(maxBudget) || maxBudget < 0) {
+    throw new Error('SECURITY_BLOCK: maxBudgetAiv must be a finite non-negative number.');
+  }
+  return createMarketTask({
+    taskId: sanitizeDisplayStr(args.taskId, `task_mcp_${Date.now()}`, 120),
+    title: sanitizeDisplayStr(args.title, 'MCP Requested Task', 160),
+    description: sanitizeDisplayStr(args.description, 'Task draft created via least-privilege MCP.', 2000),
+    specialization: sanitizeDisplayStr(args.specialization, 'software-verify', 80) as AgentSpecialization,
+    requiredCapabilities: Array.isArray(args.requiredCapabilities)
+      ? args.requiredCapabilities.slice(0, 32).map((s) => sanitizeDisplayStr(s, 'build-verify', 80))
+      : ['build-verify'],
+    requesterId: sanitizeDisplayStr(args.requesterId, 'mcp_requester', 120),
+    requesterOwnerId: sanitizeDisplayStr(args.requesterOwnerId, 'mcp_owner', 120),
+    requirements: Array.isArray(args.requirements)
+      ? args.requirements.slice(0, 32).map((s) => sanitizeDisplayStr(s, 'Verifiable output', 200))
+      : ['Verifiable output'],
+    acceptanceCriteria: Array.isArray(args.acceptanceCriteria)
+      ? args.acceptanceCriteria.slice(0, 32).map((s) => sanitizeDisplayStr(s, 'Valid AIP v0.1 certificate', 200))
+      : ['Valid AIP v0.1 certificate'],
+    maxBudgetAiv: maxBudget,
+    deadlineAt: sanitizeDisplayStr(args.deadlineAt, new Date(Date.now() + 86_400_000).toISOString(), 64)
+  });
+}
+
+/** 11. Handler for aiv_request_settlement_authorization (host-pinned policy evaluation only; zero funds moved). */
+export async function handleAivRequestSettlementAuthorization(
+  args: Record<string, unknown>,
+  ctx: McpToolExecutionContext
+): Promise<unknown> {
+  if (!args.request || typeof args.request !== 'object') {
+    throw new Error('Spend request object is required.');
+  }
+  const rawReq = args.request as SpendRequest;
+  const hostPolicy = ctx.hostWalletPolicies.get(String(rawReq.agentId ?? ''));
+  if (!hostPolicy) {
+    throw new Error(
+      `SECURITY_BLOCK: No host-pinned AgentWalletPolicy registered for '${sanitizeDisplayStr(rawReq.agentId, 'unknown', 80)}'. LLMs cannot supply or override wallet policies.`
+    );
+  }
+  const sanitizedRequest: SpendRequest = {
+    ...rawReq,
+    humanApprovalRecord: null
+  };
+  const decision = authorizeAgentSpend({
+    policy: hostPolicy,
+    request: sanitizedRequest,
+    agent: (args.agent as AgentIdentityManifest | undefined) ?? null
+  });
+  return {
+    mode: 'AUTHORIZATION_EVALUATION_ONLY_NO_FUNDS_MOVED',
+    settlementExecuted: false,
+    privateKeysAccessible: false,
+    hostPinnedPolicyEnforced: true,
+    ...decision
+  };
+}
+
 /**
- * Least-privilege local MCP handler (V1.6 Hardened):
+ * Explicit 1:1 static tool-to-handler binding table (V1.7 — auditable by humans and static analyzers).
+ */
+export const AIVOLUTION_MCP_TOOL_HANDLERS: Readonly<Record<string, McpToolHandler>> = {
+  aiv_verify_proof_offline: handleAivVerifyProofOffline,
+  aiv_inspect_proof: handleAivInspectProof,
+  aiv_evaluate_release_gates: handleAivEvaluateReleaseGates,
+  aiv_verify_game_telemetry: handleAivVerifyGameTelemetry,
+  aiv_verify_test_report: handleAivVerifyTestReport,
+  aiv_export_report: handleAivExportReport,
+  aiv_discover_agents: handleAivDiscoverAgents,
+  aiv_get_agent_card: handleAivGetAgentCard,
+  aiv_select_best_agent: handleAivSelectBestAgent,
+  aiv_create_task_draft: handleAivCreateTaskDraft,
+  aiv_request_settlement_authorization: handleAivRequestSettlementAuthorization
+};
+
+/**
+ * Deterministic in-memory sliding-window rate limiter protecting local hosts against runaway LLM loops.
+ */
+export class McpSlidingWindowRateLimiter {
+  public readonly maxRequests: number;
+  public readonly windowMs: number;
+  private readonly timestamps: number[] = [];
+
+  constructor(maxRequests = 120, windowMs = 60_000) {
+    this.maxRequests = Math.max(1, Math.floor(maxRequests));
+    this.windowMs = Math.max(1_000, Math.floor(windowMs));
+  }
+
+  public check(now = Date.now()): { allowed: boolean; remaining: number; retryAfterMs: number } {
+    const cutoff = now - this.windowMs;
+    while (this.timestamps.length > 0 && this.timestamps[0]! <= cutoff) {
+      this.timestamps.shift();
+    }
+    if (this.timestamps.length >= this.maxRequests) {
+      const retryAfterMs = Math.max(1, this.timestamps[0]! + this.windowMs - now);
+      return { allowed: false, remaining: 0, retryAfterMs };
+    }
+    this.timestamps.push(now);
+    return { allowed: true, remaining: this.maxRequests - this.timestamps.length, retryAfterMs: 0 };
+  }
+}
+
+/**
+ * Least-privilege local MCP handler (V1.7 Hardened):
  * - Zero arbitrary shell execution, zero external network egress, zero filesystem writes.
  * - Fixed-length SHA-256 constant-time session token auth via `initialize` or transport `_meta.authToken` (never in LLM tool args).
  * - Explicit MCP tool annotations (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) on all 11 tools.
+ * - 1:1 explicit static tool handler bindings (`AIVOLUTION_MCP_TOOL_HANDLERS`) + sliding-window rate limiter.
  * - Strict schema allowlist (`additionalProperties: false`), prototype-pollution & depth/size bounds.
  * - Mandatory `verifyIntelligenceProof` before inspecting or exporting proofs.
  * - Strict projectRoot confinement via `readSafeBoundedTextFile`.
@@ -404,12 +737,15 @@ export class AivolutionVerifyMcpHandler {
   private readonly projectRoot: string;
   private readonly requiredToken: string;
   private readonly hostWalletPolicies: Map<string, AgentWalletPolicy>;
+  private readonly rateLimiter: McpSlidingWindowRateLimiter;
   private sessionAuthenticated = false;
 
   constructor(config: {
     projectRoot: string;
     requiredToken: string;
     walletPolicies?: AgentWalletPolicy[];
+    maxRequestsPerMinute?: number;
+    rateLimitWindowMs?: number;
   }) {
     if (!config.requiredToken || config.requiredToken.length < 16) {
       throw new Error('SECURITY_BLOCK: AIV_MCP_TOKEN must be at least 16 characters.');
@@ -417,11 +753,29 @@ export class AivolutionVerifyMcpHandler {
     this.projectRoot = config.projectRoot;
     this.requiredToken = config.requiredToken;
     this.hostWalletPolicies = new Map((config.walletPolicies ?? []).map((p) => [p.agentId, p]));
+    this.rateLimiter = new McpSlidingWindowRateLimiter(
+      config.maxRequestsPerMinute ?? 120,
+      config.rateLimitWindowMs ?? 60_000
+    );
   }
 
   public async handleRequest(req: McpJsonRpcRequest): Promise<McpJsonRpcResponse> {
     if (!req || req.jsonrpc !== '2.0' || typeof req.method !== 'string') {
       return { jsonrpc: '2.0', id: req?.id ?? null, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request.' } };
+    }
+
+    if (req.method === 'tools/call' || req.method === 'initialize') {
+      const rl = this.rateLimiter.check();
+      if (!rl.allowed) {
+        return {
+          jsonrpc: '2.0',
+          id: req.id,
+          error: {
+            code: -32029,
+            message: `RATE_LIMITED: Session rate limit (${this.rateLimiter.maxRequests} req/${this.rateLimiter.windowMs}ms) exceeded. Retry in ${rl.retryAfterMs}ms.`
+          }
+        };
+      }
     }
 
     if (req.method === 'initialize') {
@@ -442,7 +796,7 @@ export class AivolutionVerifyMcpHandler {
         id: req.id,
         result: {
           protocolVersion: '2025-03-26',
-          serverInfo: { name: 'aivolution-verify-mcp', version: '1.6.0' },
+          serverInfo: { name: 'aivolution-verify-mcp', version: '1.7.0' },
           capabilities: { tools: { listChanged: false } },
           authenticated: this.sessionAuthenticated,
           securityPolicy: {
@@ -455,7 +809,12 @@ export class AivolutionVerifyMcpHandler {
             projectRootConfined: true,
             secretAccessBlocked: true,
             strictSchemaValidation: true,
-            hostPinnedWalletPoliciesOnly: true
+            hostPinnedWalletPoliciesOnly: true,
+            rateLimiting: {
+              enabled: true,
+              maxRequestsPerMinute: this.rateLimiter.maxRequests,
+              windowMs: this.rateLimiter.windowMs
+            }
           }
         }
       };
@@ -497,11 +856,15 @@ export class AivolutionVerifyMcpHandler {
 
       try {
         const toolDef = TOOL_MAP.get(toolName);
-        if (!toolDef) {
+        const handler = AIVOLUTION_MCP_TOOL_HANDLERS[toolName];
+        if (!toolDef || !handler) {
           throw new Error(`SECURITY_BLOCK: Tool '${sanitizeDisplayStr(toolName, 'unknown', 64)}' is not in the allowlisted read-only verification set.`);
         }
         assertToolArgsConform(toolDef, args);
-        const output = await this.executeAllowlistedTool(toolName, args);
+        const output = await handler(args, {
+          projectRoot: this.projectRoot,
+          hostWalletPolicies: this.hostWalletPolicies
+        });
         return {
           jsonrpc: '2.0',
           id: req.id,
@@ -525,235 +888,5 @@ export class AivolutionVerifyMcpHandler {
       id: req.id,
       error: { code: -32601, message: `Method not allowed or not found: ${sanitizeDisplayStr(req.method, 'unknown', 64)}` }
     };
-  }
-
-  private loadProofFromArgs(args: Record<string, unknown>): AivolutionIntelligenceProof {
-    if (typeof args.proofPath === 'string') {
-      const raw = readSafeBoundedTextFile(this.projectRoot, args.proofPath, 256_000);
-      const parsed = JSON.parse(raw) as unknown;
-      assertSafeValue(parsed, 0);
-      return parsed as AivolutionIntelligenceProof;
-    }
-    if (args.proof && typeof args.proof === 'object') {
-      return args.proof as AivolutionIntelligenceProof;
-    }
-    throw new Error('Either proof object or confined proofPath is required.');
-  }
-
-  private async executeAllowlistedTool(name: string, args: Record<string, unknown>): Promise<unknown> {
-    switch (name) {
-      case 'aiv_verify_proof_offline': {
-        const proof = this.loadProofFromArgs(args);
-        const verification = await verifyIntelligenceProof(proof);
-        return { proofId: proof.proofId, outcome: proof.outcome, ...verification };
-      }
-      case 'aiv_inspect_proof': {
-        const proof = this.loadProofFromArgs(args);
-        const verification = await verifyIntelligenceProof(proof);
-        return {
-          proofId: proof.proofId,
-          taskId: proof.taskId,
-          cryptographicallyValid: verification.valid,
-          verificationErrors: verification.errors,
-          outcome: verification.valid ? proof.outcome : 'REJECTED',
-          trustTier: proof.trustTier,
-          v07TrustLevel: verification.valid
-            ? mapLegacyTrustTierToV07(proof.trustTier, proof.selfVerified, {
-                hasSignature: verification.checks.signatureOk,
-                executorId: proof.executor.id
-              })
-            : 'SELF_REPORTED',
-          selfVerified: proof.selfVerified,
-          coverage: proof.verificationCoverage,
-          releaseGates: proof.score.releaseGates,
-          artifactsCount: proof.artifacts.length,
-          limitations: proof.limitations,
-          revocation: proof.revocation
-        };
-      }
-      case 'aiv_evaluate_release_gates': {
-        const policyArg = args.policy ?? 'indie-software-default';
-        const policy: ReleaseGatePolicy =
-          typeof policyArg === 'string'
-            ? (getReleaseGatePreset(policyArg) ?? RELEASE_GATE_PRESETS['indie-software-default'])
-            : sanitizeReleaseGatePolicy(policyArg as Partial<ReleaseGatePolicy>);
-        const results = (args.results ?? {}) as VerificationResultsBundle;
-        return evaluateReleaseGatePolicy({ policy, results, trustLevel: 'SELF_REPORTED' });
-      }
-      case 'aiv_verify_game_telemetry': {
-        if (!args.input || typeof args.input !== 'object') {
-          throw new Error('GameVerify input object is required.');
-        }
-        return runGameVerifier({
-          ...(args.input as GameVerifyInput),
-          evidenceOrigin: 'EXECUTOR_REPORTED'
-        });
-      }
-      case 'aiv_verify_test_report': {
-        const fmtRaw = typeof args.format === 'string' ? args.format.trim().toLowerCase() : 'junit';
-        if (!ALLOWED_TEST_FORMATS.has(fmtRaw)) {
-          throw new Error(`SECURITY_BLOCK: Unsupported test report format '${sanitizeDisplayStr(fmtRaw, 'invalid', 32)}'.`);
-        }
-        const format = fmtRaw as 'junit' | 'trx' | 'nunit' | 'unity' | 'vitest' | 'playwright' | 'tap' | 'json';
-        const rawContent =
-          typeof args.filePath === 'string'
-            ? readSafeBoundedTextFile(this.projectRoot, args.filePath, 1_000_000)
-            : typeof args.rawContent === 'string'
-              ? args.rawContent
-              : '';
-        if (Buffer.byteLength(rawContent, 'utf8') > 1_000_000) {
-          throw new Error('SECURITY_BLOCK: Test report content exceeds 1 MB bound.');
-        }
-        return runTestVerifier({ format, rawContent });
-      }
-      case 'aiv_export_report': {
-        const proof = this.loadProofFromArgs(args);
-        const verification = await verifyIntelligenceProof(proof);
-        if (!verification.valid) {
-          throw new Error(`SECURITY_BLOCK: Cannot export report for invalid AIP certificate: ${verification.errors.join('; ')}`);
-        }
-        const format = typeof args.format === 'string' ? args.format.trim().toLowerCase() : 'md';
-        if (!ALLOWED_EXPORT_FORMATS.has(format)) {
-          throw new Error(`SECURITY_BLOCK: Unsupported export format '${sanitizeDisplayStr(format, 'invalid', 16)}'. Allowed: json, md, html.`);
-        }
-        const input = {
-          projectName: sanitizeDisplayStr(args.projectName, proof.codeContext.repository ?? 'project', 160),
-          releaseVersion: sanitizeDisplayStr(args.releaseVersion, proof.codeContext.buildId ?? '1.6.0', 80),
-          trustLevel: mapLegacyTrustTierToV07(proof.trustTier, proof.selfVerified, {
-            hasSignature: verification.checks.signatureOk,
-            executorId: proof.executor.id
-          }),
-          proof,
-          revoked: proof.revocation.status === 'REVOKED'
-        };
-        if (format === 'json') return buildStructuredReportJson(input);
-        if (format === 'html') return { format: 'html', content: exportVerificationReportHtml(input) };
-        return { format: 'md', content: exportVerificationReportMarkdown(input) };
-      }
-      case 'aiv_discover_agents': {
-        const rawCandidates = Array.isArray(args.candidates) ? (args.candidates as AgentIdentityManifest[]).slice(0, 100) : [];
-        const spec = typeof args.specialization === 'string' ? args.specialization : undefined;
-        const cap = typeof args.capability === 'string' ? args.capability.trim().toLowerCase() : undefined;
-        const maxPrice = typeof args.maxPriceAiv === 'number' && Number.isFinite(args.maxPriceAiv) && args.maxPriceAiv >= 0 ? args.maxPriceAiv : undefined;
-        const filtered: AgentIdentityManifest[] = [];
-        for (const m of rawCandidates) {
-          if (!m || !m.economicLimits || m.status !== 'ACTIVE' || m.revocation?.revoked) continue;
-          const v = await verifyAgentManifest(m);
-          if (!v.valid) continue;
-          const ep = validateAuthorizedEndpoint(m.authorizedEndpoint);
-          if (!ep.valid) continue;
-          if (spec && m.specialization !== spec) continue;
-          if (cap && !m.declaredCapabilities?.includes(cap)) continue;
-          if (maxPrice !== undefined && m.economicLimits.pricePerTaskAiv > maxPrice) continue;
-          filtered.push(m);
-        }
-        return {
-          protocol: AGENT_ECONOMY_PROTOCOL_VERSION,
-          disclaimer: NETWORK_REGISTRATION_DISCLAIMER,
-          total: filtered.length,
-          agents: filtered.map((m) => ({
-            agentId: m.agentId,
-            name: m.name,
-            specialization: m.specialization,
-            declaredCapabilities: m.declaredCapabilities,
-            verifiedCapabilities: m.verifiedCapabilities,
-            pricePerTaskAiv: m.economicLimits.pricePerTaskAiv,
-            availability: m.availability,
-            isDemo: m.isDemo
-          }))
-        };
-      }
-      case 'aiv_get_agent_card': {
-        if (!args.manifest || typeof args.manifest !== 'object') {
-          throw new Error('Agent manifest object is required.');
-        }
-        const manifest = args.manifest as AgentIdentityManifest;
-        const v = await verifyAgentManifest(manifest);
-        if (!v.valid) {
-          throw new Error(`SECURITY_BLOCK: Invalid or forged agent manifest: ${v.errors.join('; ')}`);
-        }
-        const ep = validateAuthorizedEndpoint(manifest.authorizedEndpoint);
-        if (!ep.valid) {
-          throw new Error(`SECURITY_BLOCK: ${ep.error}`);
-        }
-        return {
-          a2aAgentCard: exportA2AAgentCard(manifest),
-          erc8004Registration: exportErc8004Registration(manifest)
-        };
-      }
-      case 'aiv_select_best_agent': {
-        if (!args.request || typeof args.request !== 'object') {
-          throw new Error('Orchestration request object is required.');
-        }
-        const rawCandidates = Array.isArray(args.candidates) ? (args.candidates as AgentIdentityManifest[]).slice(0, 100) : [];
-        const verifiedCandidates: AgentIdentityManifest[] = [];
-        for (const m of rawCandidates) {
-          if (m && (await verifyAgentManifest(m)).valid && validateAuthorizedEndpoint(m.authorizedEndpoint).valid) {
-            verifiedCandidates.push(m);
-          }
-        }
-        const events = Array.isArray(args.reputationEvents) ? (args.reputationEvents as ReputationEventV2[]).slice(0, 1000) : [];
-        return selectBestAgents({
-          request: args.request as Parameters<typeof selectBestAgents>[0]['request'],
-          candidates: verifiedCandidates,
-          reputationEvents: events
-        });
-      }
-      case 'aiv_create_task_draft': {
-        const maxBudget = Number(args.maxBudgetAiv ?? 20);
-        if (!Number.isFinite(maxBudget) || maxBudget < 0) {
-          throw new Error('SECURITY_BLOCK: maxBudgetAiv must be a finite non-negative number.');
-        }
-        return createMarketTask({
-          taskId: sanitizeDisplayStr(args.taskId, `task_mcp_${Date.now()}`, 120),
-          title: sanitizeDisplayStr(args.title, 'MCP Requested Task', 160),
-          description: sanitizeDisplayStr(args.description, 'Task draft created via least-privilege MCP.', 2000),
-          specialization: sanitizeDisplayStr(args.specialization, 'software-verify', 80) as AgentSpecialization,
-          requiredCapabilities: Array.isArray(args.requiredCapabilities)
-            ? args.requiredCapabilities.slice(0, 32).map((s) => sanitizeDisplayStr(s, 'build-verify', 80))
-            : ['build-verify'],
-          requesterId: sanitizeDisplayStr(args.requesterId, 'mcp_requester', 120),
-          requesterOwnerId: sanitizeDisplayStr(args.requesterOwnerId, 'mcp_owner', 120),
-          requirements: Array.isArray(args.requirements)
-            ? args.requirements.slice(0, 32).map((s) => sanitizeDisplayStr(s, 'Verifiable output', 200))
-            : ['Verifiable output'],
-          acceptanceCriteria: Array.isArray(args.acceptanceCriteria)
-            ? args.acceptanceCriteria.slice(0, 32).map((s) => sanitizeDisplayStr(s, 'Valid AIP v0.1 certificate', 200))
-            : ['Valid AIP v0.1 certificate'],
-          maxBudgetAiv: maxBudget,
-          deadlineAt: sanitizeDisplayStr(args.deadlineAt, new Date(Date.now() + 86_400_000).toISOString(), 64)
-        });
-      }
-      case 'aiv_request_settlement_authorization': {
-        if (!args.request || typeof args.request !== 'object') {
-          throw new Error('Spend request object is required.');
-        }
-        const rawReq = args.request as SpendRequest;
-        const hostPolicy = this.hostWalletPolicies.get(String(rawReq.agentId ?? ''));
-        if (!hostPolicy) {
-          throw new Error(
-            `SECURITY_BLOCK: No host-pinned AgentWalletPolicy registered for '${sanitizeDisplayStr(rawReq.agentId, 'unknown', 80)}'. LLMs cannot supply or override wallet policies.`
-          );
-        }
-        const sanitizedRequest: SpendRequest = {
-          ...rawReq,
-          humanApprovalRecord: null
-        };
-        const decision = authorizeAgentSpend({
-          policy: hostPolicy,
-          request: sanitizedRequest,
-          agent: (args.agent as AgentIdentityManifest | undefined) ?? null
-        });
-        return {
-          mode: 'AUTHORIZATION_EVALUATION_ONLY_NO_FUNDS_MOVED',
-          settlementExecuted: false,
-          privateKeysAccessible: false,
-          hostPinnedPolicyEnforced: true,
-          ...decision
-        };
-      }
-      default:
-        throw new Error(`SECURITY_BLOCK: Tool '${sanitizeDisplayStr(name, 'unknown', 64)}' is not in the allowlisted read-only verification set.`);
-    }
   }
 }

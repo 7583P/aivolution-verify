@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   AIVOLUTION_MCP_TOOLS,
+  AIVOLUTION_MCP_TOOL_HANDLERS,
   AivolutionVerifyMcpHandler
 } from '../dist/index.js';
 import {
@@ -317,4 +318,50 @@ test('All 11 declared MCP tools execute deterministically and enforce cryptograp
   assert.equal(r11.result.structuredContent.decision, 'REQUIRES_HUMAN_APPROVAL');
 
   assert.equal(AIVOLUTION_MCP_TOOLS.length, 11);
+  assert.equal(Object.keys(AIVOLUTION_MCP_TOOL_HANDLERS).length, 11);
+  for (const t of AIVOLUTION_MCP_TOOLS) {
+    assert.equal(typeof AIVOLUTION_MCP_TOOL_HANDLERS[t.name], 'function', `Explicit handler missing for ${t.name}`);
+  }
+});
+
+test('MCP sliding-window rate limiter blocks runaway LLM loops with -32029 RATE_LIMITED', async () => {
+  const mcp = new AivolutionVerifyMcpHandler({
+    projectRoot: process.cwd(),
+    requiredToken: TEST_TOKEN,
+    maxRequestsPerMinute: 3,
+    rateLimitWindowMs: 60_000
+  });
+  const initRes = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { _meta: { authToken: TEST_TOKEN } }
+  });
+  assert.equal(initRes.result.securityPolicy.rateLimiting.enabled, true);
+  assert.equal(initRes.result.securityPolicy.rateLimiting.maxRequestsPerMinute, 3);
+
+  const ok1 = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/call',
+    params: { name: 'aiv_verify_test_report', arguments: { format: 'tap', rawContent: '1..1\nok 1\n' } }
+  });
+  assert.equal(ok1.result.structuredContent.passed, 1);
+
+  const ok2 = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'tools/call',
+    params: { name: 'aiv_verify_test_report', arguments: { format: 'tap', rawContent: '1..1\nok 1\n' } }
+  });
+  assert.equal(ok2.result.structuredContent.passed, 1);
+
+  const blocked = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 4,
+    method: 'tools/call',
+    params: { name: 'aiv_verify_test_report', arguments: { format: 'tap', rawContent: '1..1\nok 1\n' } }
+  });
+  assert.equal(blocked.error?.code, -32029);
+  assert.match(blocked.error?.message ?? '', /RATE_LIMITED/);
 });

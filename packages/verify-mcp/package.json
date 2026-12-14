@@ -1,6 +1,28 @@
 {
   "name": "@aivolution/verify-mcp",
-  "version": "1.6.0",
+  "version": "1.7.0",
+  "description": "Hardened local least-privilege MCP server for AIVOLUTION Verify — 11 read-only cryptographic, game QA, test, and agent verification tools with explicit MCP annotations and sliding-window rate limiting.",
+  "author": "Matias Games DEV",
+  "license": "MIT",
+  "homepage": "https://aivolution.pages.dev/developers",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/7583P/aivolution-verify.git",
+    "directory": "packages/verify-mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/7583P/aivolution-verify/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "verification",
+    "ed25519",
+    "proof-of-intelligence",
+    "gameverify",
+    "security",
+    "aivolution"
+  ],
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

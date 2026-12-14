@@ -16,5 +16,16 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json"
+  },
+  "author": "Matias Games DEV",
+  "license": "MIT",
+  "homepage": "https://aivolution.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/7583P/aivolution-verify.git",
+    "directory": "packages/webverify"
+  },
+  "bugs": {
+    "url": "https://github.com/7583P/aivolution-verify/issues"
   }
 }

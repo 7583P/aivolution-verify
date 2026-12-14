@@ -1,10 +1,29 @@
 {
   "name": "aivolution-verify",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "author": "Matias Games DEV",
-  "description": "Open-Source Core for AIVOLUTION Verify V1.6 — Universal Verification, WebVerify, AppVerify, GameVerify Professional, Proof of Intelligence (AIP v0.2 / in-toto DSSE), Offline Ed25519 Verifier, Verify CLI, TypeScript SDK & Hardened 11-Tool Local MCP Server. Created by Matias Games DEV.",
+  "description": "Open-Source Core for AIVOLUTION Verify V1.7 — Universal URL Intelligence, WebVerify, AppVerify, GameVerify Professional, Proof of Intelligence (AIP v0.2 / in-toto DSSE), Offline Ed25519 Verifier, Verify CLI, TypeScript SDK & Hardened 11-Tool Local MCP Server. Created by Matias Games DEV.",
   "license": "MIT",
+  "homepage": "https://aivolution.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/7583P/aivolution-verify.git"
+  },
+  "bugs": {
+    "url": "https://github.com/7583P/aivolution-verify/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "verification",
+    "proof-of-intelligence",
+    "ed25519",
+    "dsse",
+    "gameverify",
+    "webverify",
+    "aivolution"
+  ],
   "workspaces": [
     "packages/*"
   ],

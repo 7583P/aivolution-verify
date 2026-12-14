@@ -1,0 +1,36 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.7583P/aivolution-verify",
+  "title": "AIVOLUTION Verify MCP Server",
+  "description": "Least-privilege read-only MCP server exposing 11 deterministic tools for offline Ed25519 AIP proof verification, GameVerify telemetry, test report parsing, release gates, and agent card validation.",
+  "version": "1.7.0",
+  "websiteUrl": "https://aivolution.pages.dev/developers",
+  "repository": {
+    "url": "https://github.com/7583P/aivolution-verify",
+    "source": "github",
+    "subfolder": "packages/verify-mcp"
+  },
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/7583p/aivolution-verify-mcp:1.7.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "AIV_MCP_TOKEN",
+          "description": "Local session authentication token (minimum 16 characters, verified in-memory via constant-time SHA-256).",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "AIV_PROJECT_ROOT",
+          "description": "Optional confined root directory for read-only proof and test-report inspection (defaults to current working directory).",
+          "isRequired": false,
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

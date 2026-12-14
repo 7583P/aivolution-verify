@@ -11,5 +11,16 @@
     "@aivolution/poi": "0.6.0",
     "@aivolution/security": "0.1.0",
     "@aivolution/tokenomics": "0.1.0"
+  },
+  "author": "Matias Games DEV",
+  "license": "MIT",
+  "homepage": "https://aivolution.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/7583P/aivolution-verify.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/7583P/aivolution-verify/issues"
   }
 }
