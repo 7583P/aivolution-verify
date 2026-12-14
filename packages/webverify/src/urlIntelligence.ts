@@ -419,7 +419,7 @@ async function analyzeGitHubRepository(
   normalizedUrl: string,
   opts: AnalyzeUniversalUrlOptions
 ): Promise<UniversalUrlIntelReport> {
-  const fetchImpl = opts.fetchImpl ?? fetch;
+  const fetchImpl: typeof fetch = opts.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
   const timeoutMs = opts.timeoutMs ?? 9_000;
   const headers: Record<string, string> = {
     'User-Agent': 'AIVOLUTION-URL-Intel/1.7 (+https://aivolution.pages.dev/verify)',
@@ -969,7 +969,7 @@ export async function analyzeUniversalUrl(
   }
 
   // Safe HTTP passive analysis via WebVerify Cloud Scanner (SSRF, redirect, timeout, 512KB caps enforced)
-  const fetchImpl = opts.fetchImpl ?? fetch;
+  const fetchImpl: typeof fetch = opts.fetchImpl ?? ((input, init) => globalThis.fetch(input, init));
   const t0 = Date.now();
   const webReport = await runCloudPassiveWebVerify(normalizedUrl, {
     scope: 'full-passive',
