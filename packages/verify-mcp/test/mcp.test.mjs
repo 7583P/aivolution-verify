@@ -365,3 +365,47 @@ test('MCP sliding-window rate limiter blocks runaway LLM loops with -32029 RATE_
   assert.equal(blocked.error?.code, -32029);
   assert.match(blocked.error?.message ?? '', /RATE_LIMITED/);
 });
+
+test('MCP stdio process handles standard MCP client lifecycle (initialize, notifications/initialized, ping, tools/list, tools/call)', async () => {
+  const { spawn } = await import('node:child_process');
+  const serverPath = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../dist/server.js');
+  const child = spawn(process.execPath, [serverPath], {
+    env: { ...process.env, AIV_MCP_TOKEN: TEST_TOKEN, AIV_PROJECT_ROOT: process.cwd() },
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+
+  const responses = [];
+  let stderr = '';
+  child.stderr.on('data', (d) => { stderr += d.toString(); });
+  let buf = '';
+  child.stdout.on('data', (d) => {
+    buf += d.toString();
+    let idx;
+    while ((idx = buf.indexOf('\n')) !== -1) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (line) responses.push(JSON.parse(line));
+    }
+  });
+
+  const send = (obj) => child.stdin.write(JSON.stringify(obj) + '\n');
+  send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'qa-client', version: '1.0.0' } } });
+  send({ jsonrpc: '2.0', method: 'notifications/initialized' });
+  send({ jsonrpc: '2.0', id: 2, method: 'ping' });
+  send({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
+  send({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'aiv_verify_test_report', arguments: { format: 'tap', rawContent: '1..2\nok 1\nok 2\n' } } });
+  child.stdin.end();
+
+  await new Promise((resolve) => child.on('close', resolve));
+  assert.equal(stderr, '');
+  assert.equal(responses.length, 4, 'notifications/initialized must not emit a stdout response');
+  assert.equal(responses[0].id, 1);
+  assert.equal(responses[0].result.authenticated, true);
+  assert.equal(responses[0].result.serverInfo.version, '1.7.1');
+  assert.equal(responses[1].id, 2);
+  assert.deepEqual(responses[1].result, {});
+  assert.equal(responses[2].id, 3);
+  assert.equal(responses[2].result.tools.length, 11);
+  assert.equal(responses[3].id, 4);
+  assert.equal(responses[3].result.structuredContent.passed, 2);
+});

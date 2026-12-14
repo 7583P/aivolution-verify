@@ -1,6 +1,6 @@
 {
   "name": "@aivolution/sdk",
-  "version": "0.6.0",
+  "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -8,10 +8,11 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@aivolution/poi": "0.6.0",
-    "@aivolution/security": "0.1.0",
-    "@aivolution/tokenomics": "0.1.0"
+    "@aivolution/poi": "1.7.1",
+    "@aivolution/security": "1.7.1",
+    "@aivolution/tokenomics": "1.7.1"
   },
+  "description": "AIVOLUTION TypeScript SDK for Proof of Intelligence verification, release gates, and deterministic checks.",
   "author": "Matias Games DEV",
   "license": "MIT",
   "homepage": "https://aivolution.pages.dev",
@@ -22,5 +23,32 @@
   },
   "bugs": {
     "url": "https://github.com/7583P/aivolution-verify/issues"
+  },
+  "keywords": [
+    "aivolution",
+    "verification",
+    "proof-of-intelligence",
+    "ed25519",
+    "mcp",
+    "sdk"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

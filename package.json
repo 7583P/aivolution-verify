@@ -1,9 +1,9 @@
 {
   "name": "aivolution-verify",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "private": true,
   "author": "Matias Games DEV",
-  "description": "Open-Source Core for AIVOLUTION Verify V1.7 — Universal URL Intelligence, WebVerify, AppVerify, GameVerify Professional, Proof of Intelligence (AIP v0.2 / in-toto DSSE), Offline Ed25519 Verifier, Verify CLI, TypeScript SDK & Hardened 11-Tool Local MCP Server. Created by Matias Games DEV.",
+  "description": "Open-Source Core for AIVOLUTION Verify V1.7.1 — Universal URL Intelligence, WebVerify, AppVerify, GameVerify Professional, Proof of Intelligence (AIP v0.2 / in-toto DSSE), Offline Ed25519 Verifier, Verify CLI, TypeScript SDK & Hardened 11-Tool Local MCP Server. Created by Matias Games DEV.",
   "license": "MIT",
   "homepage": "https://aivolution.pages.dev",
   "repository": {
@@ -30,6 +30,7 @@
   "scripts": {
     "build": "npm run build --workspace=@aivolution/security && npm run build --workspace=@aivolution/poi && npm run build --workspace=@aivolution/webverify && npm run build --workspace=@aivolution/appverify && npm run build --workspace=@aivolution/tokenomics && npm run build --workspace=@aivolution/agent-economy && npm run build --workspace=@aivolution/verify-cli && npm run build --workspace=@aivolution/verify-mcp && npm run build --workspace=@aivolution/sdk",
     "test": "npm run build && npm test --workspace=@aivolution/verify-mcp",
+    "pack:check": "npm run build && npm pack --dry-run --workspace=@aivolution/poi && npm pack --dry-run --workspace=@aivolution/webverify && npm pack --dry-run --workspace=@aivolution/agent-economy && npm pack --dry-run --workspace=@aivolution/verify-cli && npm pack --dry-run --workspace=@aivolution/verify-mcp",
     "aiv": "node packages/verify-cli/dist/cli.js",
     "aiv:mcp": "node packages/verify-mcp/dist/server.js"
   },

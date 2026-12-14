@@ -1,6 +1,6 @@
 {
   "name": "@aivolution/verify-cli",
-  "version": "0.6.0",
+  "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -8,12 +8,13 @@
     "aiv": "./dist/cli.js"
   },
   "dependencies": {
-    "@aivolution/poi": "0.6.0",
-    "@aivolution/webverify": "1.1.0"
+    "@aivolution/poi": "1.7.1",
+    "@aivolution/webverify": "1.7.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },
+  "description": "AIVOLUTION Verify CLI (`aiv`): local deterministic verification runner with path-traversal, symlink, and secret-file confinement.",
   "author": "Matias Games DEV",
   "license": "MIT",
   "homepage": "https://aivolution.pages.dev",
@@ -24,5 +25,32 @@
   },
   "bugs": {
     "url": "https://github.com/7583P/aivolution-verify/issues"
+  },
+  "keywords": [
+    "aivolution",
+    "verification",
+    "proof-of-intelligence",
+    "ed25519",
+    "mcp",
+    "verify-cli"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

@@ -4,10 +4,15 @@ import { AivolutionVerifyMcpHandler, McpJsonRpcRequest } from './index.js';
 const MAX_LINE_BYTES = 512_000;
 const token = process.env.AIV_MCP_TOKEN ?? '';
 const projectRoot = process.env.AIV_PROJECT_ROOT || process.cwd();
+const requireMetaToken = process.env.AIV_MCP_REQUIRE_META_TOKEN === 'true';
 
 let handler: AivolutionVerifyMcpHandler;
 try {
-  handler = new AivolutionVerifyMcpHandler({ projectRoot, requiredToken: token });
+  handler = new AivolutionVerifyMcpHandler({
+    projectRoot,
+    requiredToken: token,
+    stdioEnvAuthenticated: !requireMetaToken
+  });
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));
   process.exit(3);
@@ -26,6 +31,10 @@ async function processLine(rawLine: string): Promise<void> {
   if (!trimmed) return;
   try {
     const req = JSON.parse(trimmed) as McpJsonRpcRequest;
+    // Per JSON-RPC 2.0 & MCP spec, notifications (no id) must not receive a response on stdout.
+    if (req && req.id === undefined && typeof req.method === 'string' && req.method.startsWith('notifications/')) {
+      return;
+    }
     const res = await handler.handleRequest(req);
     process.stdout.write(`${JSON.stringify(res)}\n`);
   } catch {

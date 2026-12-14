@@ -1,12 +1,13 @@
 {
   "name": "@aivolution/appverify",
-  "version": "1.2.0",
+  "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },
+  "description": "AIVOLUTION AppVerify: deterministic static metadata analyzer for APK, AAB, EXE, PWA, .NET, and Node.js packages (never executes untrusted binaries).",
   "author": "Matias Games DEV",
   "license": "MIT",
   "homepage": "https://aivolution.pages.dev",
@@ -17,5 +18,32 @@
   },
   "bugs": {
     "url": "https://github.com/7583P/aivolution-verify/issues"
+  },
+  "keywords": [
+    "aivolution",
+    "verification",
+    "proof-of-intelligence",
+    "ed25519",
+    "mcp",
+    "appverify"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

@@ -1,6 +1,7 @@
 {
   "name": "@aivolution/verify-mcp",
-  "version": "1.7.0",
+  "version": "1.7.1",
+  "mcpName": "io.github.7583p/aivolution-verify",
   "description": "Hardened local least-privilege MCP server for AIVOLUTION Verify — 11 read-only cryptographic, game QA, test, and agent verification tools with explicit MCP annotations and sliding-window rate limiting.",
   "author": "Matias Games DEV",
   "license": "MIT",
@@ -23,16 +24,35 @@
     "security",
     "aivolution"
   ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
   "bin": {
     "aiv-mcp": "./dist/server.js"
   },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "dependencies": {
-    "@aivolution/agent-economy": "0.8.0",
-    "@aivolution/poi": "0.6.0",
-    "@aivolution/verify-cli": "0.6.0"
+    "@aivolution/agent-economy": "1.7.1",
+    "@aivolution/poi": "1.7.1",
+    "@aivolution/verify-cli": "1.7.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

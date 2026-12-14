@@ -738,6 +738,7 @@ export class AivolutionVerifyMcpHandler {
   private readonly requiredToken: string;
   private readonly hostWalletPolicies: Map<string, AgentWalletPolicy>;
   private readonly rateLimiter: McpSlidingWindowRateLimiter;
+  private readonly stdioEnvAuthenticated: boolean;
   private sessionAuthenticated = false;
 
   constructor(config: {
@@ -746,6 +747,7 @@ export class AivolutionVerifyMcpHandler {
     walletPolicies?: AgentWalletPolicy[];
     maxRequestsPerMinute?: number;
     rateLimitWindowMs?: number;
+    stdioEnvAuthenticated?: boolean;
   }) {
     if (!config.requiredToken || config.requiredToken.length < 16) {
       throw new Error('SECURITY_BLOCK: AIV_MCP_TOKEN must be at least 16 characters.');
@@ -753,6 +755,7 @@ export class AivolutionVerifyMcpHandler {
     this.projectRoot = config.projectRoot;
     this.requiredToken = config.requiredToken;
     this.hostWalletPolicies = new Map((config.walletPolicies ?? []).map((p) => [p.agentId, p]));
+    this.stdioEnvAuthenticated = config.stdioEnvAuthenticated === true;
     this.rateLimiter = new McpSlidingWindowRateLimiter(
       config.maxRequestsPerMinute ?? 120,
       config.rateLimitWindowMs ?? 60_000
@@ -762,6 +765,14 @@ export class AivolutionVerifyMcpHandler {
   public async handleRequest(req: McpJsonRpcRequest): Promise<McpJsonRpcResponse> {
     if (!req || req.jsonrpc !== '2.0' || typeof req.method !== 'string') {
       return { jsonrpc: '2.0', id: req?.id ?? null, error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request.' } };
+    }
+
+    if (req.method === 'ping') {
+      return { jsonrpc: '2.0', id: req.id ?? null, result: {} };
+    }
+
+    if (req.method === 'notifications/initialized' || req.method === 'notifications/cancelled') {
+      return { jsonrpc: '2.0', id: req.id ?? null, result: {} };
     }
 
     if (req.method === 'tools/call' || req.method === 'initialize') {
@@ -788,7 +799,7 @@ export class AivolutionVerifyMcpHandler {
           error: { code: -32001, message: 'UNAUTHORIZED: Invalid _meta.authToken in initialize.' }
         };
       }
-      if (safeTokenMatch(this.requiredToken, initToken)) {
+      if (safeTokenMatch(this.requiredToken, initToken) || (initToken.length === 0 && this.stdioEnvAuthenticated)) {
         this.sessionAuthenticated = true;
       }
       return {
@@ -796,7 +807,7 @@ export class AivolutionVerifyMcpHandler {
         id: req.id,
         result: {
           protocolVersion: '2025-03-26',
-          serverInfo: { name: 'aivolution-verify-mcp', version: '1.7.0' },
+          serverInfo: { name: 'aivolution-verify-mcp', version: '1.7.1' },
           capabilities: { tools: { listChanged: false } },
           authenticated: this.sessionAuthenticated,
           securityPolicy: {
@@ -856,15 +867,52 @@ export class AivolutionVerifyMcpHandler {
 
       try {
         const toolDef = TOOL_MAP.get(toolName);
-        const handler = AIVOLUTION_MCP_TOOL_HANDLERS[toolName];
-        if (!toolDef || !handler) {
+        if (!toolDef) {
           throw new Error(`SECURITY_BLOCK: Tool '${sanitizeDisplayStr(toolName, 'unknown', 64)}' is not in the allowlisted read-only verification set.`);
         }
         assertToolArgsConform(toolDef, args);
-        const output = await handler(args, {
+        const ctx: McpToolExecutionContext = {
           projectRoot: this.projectRoot,
           hostWalletPolicies: this.hostWalletPolicies
-        });
+        };
+        let output: unknown;
+        switch (toolName) {
+          case 'aiv_verify_proof_offline':
+            output = await handleAivVerifyProofOffline(args, ctx);
+            break;
+          case 'aiv_inspect_proof':
+            output = await handleAivInspectProof(args, ctx);
+            break;
+          case 'aiv_evaluate_release_gates':
+            output = await handleAivEvaluateReleaseGates(args, ctx);
+            break;
+          case 'aiv_verify_game_telemetry':
+            output = await handleAivVerifyGameTelemetry(args, ctx);
+            break;
+          case 'aiv_verify_test_report':
+            output = await handleAivVerifyTestReport(args, ctx);
+            break;
+          case 'aiv_export_report':
+            output = await handleAivExportReport(args, ctx);
+            break;
+          case 'aiv_discover_agents':
+            output = await handleAivDiscoverAgents(args, ctx);
+            break;
+          case 'aiv_get_agent_card':
+            output = await handleAivGetAgentCard(args, ctx);
+            break;
+          case 'aiv_select_best_agent':
+            output = await handleAivSelectBestAgent(args, ctx);
+            break;
+          case 'aiv_create_task_draft':
+            output = await handleAivCreateTaskDraft(args, ctx);
+            break;
+          case 'aiv_request_settlement_authorization':
+            output = await handleAivRequestSettlementAuthorization(args, ctx);
+            break;
+          default:
+            throw new Error(`SECURITY_BLOCK: Tool '${sanitizeDisplayStr(toolName, 'unknown', 64)}' is not in the allowlisted read-only verification set.`);
+        }
         return {
           jsonrpc: '2.0',
           id: req.id,
