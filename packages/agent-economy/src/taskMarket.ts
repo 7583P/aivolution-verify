@@ -1,4 +1,4 @@
-import { canonicalizeJson, sha256Hex, type PoiTaskState, type VerificationTrustLevel } from '@aivolution/poi';
+import { canonicalizeJson, sha256Hex, type PoiTaskState, type VerificationTrustLevel } from '@aivolution-verify/poi';
 import { isValidSpecialization } from './identity.js';
 import type {
   AgentSpecialization,

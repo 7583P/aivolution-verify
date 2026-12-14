@@ -1,12 +1,12 @@
 # Universal MCP Client Setup — AIVOLUTION Verify V1.7.1
 
-All 11 tools exposed by `@aivolution/verify-mcp` are strictly read-only (`readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`), zero-telemetry, and require **no wallet, no credit card, and no cloud upload**.
+All 11 tools exposed by `@aivolution-verify/mcp` are strictly read-only (`readOnlyHint: true`, `destructiveHint: false`, `openWorldHint: false`), zero-telemetry, and require **no wallet, no credit card, and no cloud upload**.
 
 Generate a local 32+ character token first:
 - **macOS / Linux:** `openssl rand -hex 24`
 - **Windows PowerShell:** `-join ((1..32) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })`
 
-> **Current verified install path:** clone & build from GitHub (`node /ABS/PATH/TO/aivolution-verify/packages/verify-mcp/dist/server.js`). Once npm publication is completed by the maintainer under the approved public package name, `npx -y <package>` will also be supported.
+> **Current verified install path:** clone & build from GitHub (`node /ABS/PATH/TO/aivolution-verify/packages/verify-mcp/dist/server.js`). Once npm publication of `@aivolution-verify/mcp` is completed, `npx -y @aivolution-verify/mcp` will also work directly.
 
 ## 1. VS Code (`.vscode/mcp.json`) — Windows / macOS / Linux
 ```json

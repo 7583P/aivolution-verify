@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { PoiArtifactRef } from '@aivolution/poi';
+import { PoiArtifactRef } from '@aivolution-verify/poi';
 
 const MAX_ARTIFACT_HASH_BYTES = 64 * 1024 * 1024; // 64 MB per file safety cap
 const MAX_SCAN_FILE_BYTES = 1024 * 1024; // 1 MB per text file scan cap

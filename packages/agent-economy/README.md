@@ -1,4 +1,4 @@
-# @aivolution/agent-economy
+# @aivolution-verify/agent-economy
 
 AIVOLUTION Agent Economy verification primitives: Ed25519 agent manifests, A2A Agent Cards, ERC-8004 interop, and deterministic orchestrator ranking.
 

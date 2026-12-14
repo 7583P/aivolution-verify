@@ -1,4 +1,4 @@
-# @aivolution/security
+# @aivolution-verify/security
 
 AIVOLUTION Security utilities: SSRF URL guards, constant-time token helpers, and deterministic safety validators.
 

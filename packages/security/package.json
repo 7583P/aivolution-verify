@@ -1,5 +1,5 @@
 {
-  "name": "@aivolution/security",
+  "name": "@aivolution-verify/security",
   "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",

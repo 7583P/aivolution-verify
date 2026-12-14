@@ -17,11 +17,11 @@ import {
   runSecurityVerifier,
   runTestVerifier,
   sha256Hex
-} from '@aivolution/poi';
+} from '@aivolution-verify/poi';
 import {
   createAgentManifest,
   createDefaultWalletPolicy
-} from '@aivolution/agent-economy';
+} from '@aivolution-verify/agent-economy';
 
 const TEST_TOKEN = 'aiv_mcp_test_token_v16_hardened_32ch';
 

@@ -7,7 +7,7 @@ import {
   runIsolatedEconomySimulation,
   runMandatoryEconomyDemo,
   selectBestAgents
-} from '@aivolution/agent-economy';
+} from '@aivolution-verify/agent-economy';
 import {
   AivolutionIntelligenceProof,
   DsseEnvelopeV1,
@@ -24,7 +24,7 @@ import {
   runGameVerifier,
   verifyInTotoDsseEnvelope,
   verifyIntelligenceProof
-} from '@aivolution/poi';
+} from '@aivolution-verify/poi';
 import {
   AgentSpendPolicy,
   ExecutionReceipt,
@@ -36,7 +36,7 @@ import {
   validateExternalAgentUrl,
   verifyExecutionReceipt,
   verifySignedExecutionReceiptV2
-} from '@aivolution/security';
+} from '@aivolution-verify/security';
 import {
   EXPERIMENTAL_ALLOCATIONS,
   SCENARIO_PRESETS,
@@ -46,7 +46,7 @@ import {
   computeAmmSellProceeds,
   runAllStressScenarios,
   runTokenomicsScenario
-} from '@aivolution/tokenomics';
+} from '@aivolution-verify/tokenomics';
 
 export interface AgentDescriptor {
   id: string;
@@ -309,8 +309,8 @@ export class AivolutionSdk {
   }
 }
 
-export * from '@aivolution/agent-economy';
-export * from '@aivolution/poi';
-export { sha256Hex } from '@aivolution/poi';
-export * from '@aivolution/tokenomics';
-export * from '@aivolution/security';
+export * from '@aivolution-verify/agent-economy';
+export * from '@aivolution-verify/poi';
+export { sha256Hex } from '@aivolution-verify/poi';
+export * from '@aivolution-verify/tokenomics';
+export * from '@aivolution-verify/security';

@@ -11,7 +11,7 @@ import {
   type AivolutionIntelligenceProof,
   type GameVerifyResult,
   type PoiRequirementResult
-} from '@aivolution/poi';
+} from '@aivolution-verify/poi';
 import { AivPaySandboxLedger, PROTOCOL_TREASURY_ACCOUNT } from './aivPay.js';
 import { createCollaborationDag, updateSubtaskOutcome } from './dagCollaboration.js';
 import { createAgentManifest } from './identity.js';

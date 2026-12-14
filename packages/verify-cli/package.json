@@ -1,5 +1,5 @@
 {
-  "name": "@aivolution/verify-cli",
+  "name": "@aivolution-verify/verify-cli",
   "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",
@@ -8,8 +8,8 @@
     "aiv": "./dist/cli.js"
   },
   "dependencies": {
-    "@aivolution/poi": "1.7.1",
-    "@aivolution/webverify": "1.7.1"
+    "@aivolution-verify/poi": "1.7.1",
+    "@aivolution-verify/webverify": "1.7.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json"
@@ -26,23 +26,8 @@
   "bugs": {
     "url": "https://github.com/7583P/aivolution-verify/issues"
   },
-  "keywords": [
-    "aivolution",
-    "verification",
-    "proof-of-intelligence",
-    "ed25519",
-    "mcp",
-    "verify-cli"
-  ],
   "engines": {
     "node": ">=22.0.0"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
-    }
   },
   "files": [
     "dist",
@@ -52,5 +37,20 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
-  }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "keywords": [
+    "aivolution",
+    "verification",
+    "proof-of-intelligence",
+    "ed25519",
+    "mcp",
+    "verify-cli"
+  ]
 }

@@ -11,7 +11,7 @@ import {
   type IndependentReproductionEvidence,
   type ReleaseGatePolicy,
   type VerificationTrustLevel
-} from '@aivolution/poi';
+} from '@aivolution-verify/poi';
 import type { AgentIdentityManifest, MarketTaskRecord, TaskMarketState } from './types.js';
 
 const SETTLEMENT_ELIGIBLE_STATES: ReadonlySet<TaskMarketState> = new Set([

@@ -38,7 +38,7 @@ import {
   runTestVerifier,
   sha256Hex,
   verifyIntelligenceProof
-} from '@aivolution/poi';
+} from '@aivolution-verify/poi';
 import {
   RunnerSecurityError,
   hashFileSha256,
@@ -476,8 +476,8 @@ export async function generateProofFromLocalState(
       arch: os.arch(),
       runtime: `node ${process.version}`,
       toolVersions: {
-        '@aivolution/poi': '0.6.0',
-        '@aivolution/verify-cli': '0.6.0',
+        '@aivolution-verify/poi': '0.6.0',
+        '@aivolution-verify/verify-cli': '0.6.0',
         node: process.version
       },
       ciProvider: process.env.GITHUB_ACTIONS === 'true' ? 'github-actions' : undefined,

@@ -5,7 +5,7 @@ import {
   signEd25519Bytes,
   verifyEd25519Bytes,
   type PoiEd25519Signer
-} from '@aivolution/poi';
+} from '@aivolution-verify/poi';
 import {
   AGENT_ECONOMY_PROTOCOL_VERSION,
   AGENT_MANIFEST_VERSION,
@@ -308,7 +308,7 @@ export async function verifyAgentManifest(manifest: AgentIdentityManifest): Prom
     errors.push('Invalid permissions.maxDelegationDepth (must be integer 0..3).');
   }
 
-  // Verify keyId strictly binds to SPKI DER SHA-256 prefix (matches @aivolution/poi binding)
+  // Verify keyId strictly binds to SPKI DER SHA-256 prefix (matches @aivolution-verify/poi binding)
   try {
     const expectedKeyId = await deriveAipKeyId(manifest.publicKeySpkiBase64);
     if (manifest.keyId !== expectedKeyId) {
@@ -404,7 +404,7 @@ export function exportErc8004Registration(
       },
       {
         name: 'MCP',
-        endpoint: 'stdio://@aivolution/verify-mcp',
+        endpoint: 'stdio://@aivolution-verify/mcp',
         version: '0.8.0'
       },
       {

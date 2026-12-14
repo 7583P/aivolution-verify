@@ -1,5 +1,5 @@
 {
-  "name": "@aivolution/poi",
+  "name": "@aivolution-verify/poi",
   "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",
@@ -19,23 +19,8 @@
   "bugs": {
     "url": "https://github.com/7583P/aivolution-verify/issues"
   },
-  "keywords": [
-    "aivolution",
-    "verification",
-    "proof-of-intelligence",
-    "ed25519",
-    "mcp",
-    "poi"
-  ],
   "engines": {
     "node": ">=22.0.0"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "default": "./dist/index.js"
-    }
   },
   "files": [
     "dist",
@@ -45,5 +30,20 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
-  }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "keywords": [
+    "aivolution",
+    "verification",
+    "proof-of-intelligence",
+    "ed25519",
+    "mcp",
+    "poi"
+  ]
 }

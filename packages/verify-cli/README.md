@@ -1,4 +1,4 @@
-# @aivolution/verify-cli
+# @aivolution-verify/verify-cli
 
 AIVOLUTION Verify CLI (`aiv`): local deterministic verification runner with path-traversal, symlink, and secret-file confinement.
 

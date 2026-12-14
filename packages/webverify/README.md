@@ -1,4 +1,4 @@
-# @aivolution/webverify
+# @aivolution-verify/webverify
 
 AIVOLUTION WebVerify & Universal URL Intelligence: SSRF-hardened passive HTTP/SEO/WCAG/Security analyzer, public GitHub static inspector, and HTML/MD/JSON exporters.
 

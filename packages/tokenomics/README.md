@@ -1,4 +1,4 @@
-# @aivolution/tokenomics
+# @aivolution-verify/tokenomics
 
 AIVOLUTION deterministic economic simulation primitives (open-source modeling only; no Mainnet token logic).
 

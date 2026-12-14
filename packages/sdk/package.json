@@ -1,5 +1,5 @@
 {
-  "name": "@aivolution/sdk",
+  "name": "@aivolution-verify/sdk",
   "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",
@@ -8,9 +8,9 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@aivolution/poi": "1.7.1",
-    "@aivolution/security": "1.7.1",
-    "@aivolution/tokenomics": "1.7.1"
+    "@aivolution-verify/poi": "1.7.1",
+    "@aivolution-verify/security": "1.7.1",
+    "@aivolution-verify/tokenomics": "1.7.1"
   },
   "description": "AIVOLUTION TypeScript SDK for Proof of Intelligence verification, release gates, and deterministic checks.",
   "author": "Matias Games DEV",

@@ -15,7 +15,7 @@
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
-      "identifier": "@aivolution/verify-mcp",
+      "identifier": "@aivolution-verify/mcp",
       "version": "1.7.1",
       "runtimeHint": "npx",
       "transport": {

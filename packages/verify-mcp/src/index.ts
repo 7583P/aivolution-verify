@@ -15,7 +15,7 @@ import {
   runTestVerifier,
   sanitizeReleaseGatePolicy,
   verifyIntelligenceProof
-} from '@aivolution/poi';
+} from '@aivolution-verify/poi';
 import {
   AGENT_ECONOMY_PROTOCOL_VERSION,
   AgentIdentityManifest,
@@ -31,8 +31,8 @@ import {
   selectBestAgents,
   validateAuthorizedEndpoint,
   verifyAgentManifest
-} from '@aivolution/agent-economy';
-import { readSafeBoundedTextFile } from '@aivolution/verify-cli';
+} from '@aivolution-verify/agent-economy';
+import { readSafeBoundedTextFile } from '@aivolution-verify/verify-cli';
 
 export interface McpToolAnnotations {
   title: string;

@@ -1,4 +1,4 @@
-import type { VerificationTrustLevel } from '@aivolution/poi';
+import type { VerificationTrustLevel } from '@aivolution-verify/poi';
 
 export const AGENT_ECONOMY_PROTOCOL_VERSION = 'aivolution.economy/v0.2' as const;
 export const AGENT_MANIFEST_VERSION = 'aivolution.agent/v0.2' as const;

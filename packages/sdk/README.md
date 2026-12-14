@@ -1,4 +1,4 @@
-# @aivolution/sdk
+# @aivolution-verify/sdk
 
 AIVOLUTION TypeScript SDK for Proof of Intelligence verification, release gates, and deterministic checks.
 

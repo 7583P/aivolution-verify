@@ -4,14 +4,14 @@ import { AivolutionVerifyMcpHandler, McpJsonRpcRequest } from './index.js';
 const MAX_LINE_BYTES = 512_000;
 const token = process.env.AIV_MCP_TOKEN ?? '';
 const projectRoot = process.env.AIV_PROJECT_ROOT || process.cwd();
-const requireMetaToken = process.env.AIV_MCP_REQUIRE_META_TOKEN === 'true';
+const strictMetaAuth = process.env.AIV_MCP_STRICT_META_AUTH === 'true';
 
 let handler: AivolutionVerifyMcpHandler;
 try {
   handler = new AivolutionVerifyMcpHandler({
     projectRoot,
     requiredToken: token,
-    stdioEnvAuthenticated: !requireMetaToken
+    stdioEnvAuthenticated: !strictMetaAuth
   });
 } catch (err) {
   console.error(err instanceof Error ? err.message : String(err));

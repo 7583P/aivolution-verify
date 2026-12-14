@@ -500,7 +500,7 @@ async function analyzeGitHubRepository(
           : 'The GitHub API did not return public metadata for this repository.',
         whyItMatters: 'AIVOLUTION refuses to fabricate repository scores when live public metadata cannot be retrieved.',
         action: rateLimited
-          ? 'Wait a few minutes or run `npx @aivolution/verify-cli` locally on your cloned repository.'
+          ? 'Wait a few minutes or run `npx @aivolution-verify/verify-cli` locally on your cloned repository.'
           : 'Check spelling (`https://github.com/owner/repo`) and verify the repository visibility is Public.',
         evidence: `HTTP ${repoRes.status || 'ERR'}`
       }

@@ -1,5 +1,5 @@
 {
-  "name": "@aivolution/agent-economy",
+  "name": "@aivolution-verify/agent-economy",
   "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",
@@ -15,7 +15,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@aivolution/poi": "1.7.1"
+    "@aivolution-verify/poi": "1.7.1"
   },
   "description": "AIVOLUTION Agent Economy verification primitives: Ed25519 agent manifests, A2A Agent Cards, ERC-8004 interop, and deterministic orchestrator ranking.",
   "author": "Matias Games DEV",
@@ -29,14 +29,6 @@
   "bugs": {
     "url": "https://github.com/7583P/aivolution-verify/issues"
   },
-  "keywords": [
-    "aivolution",
-    "verification",
-    "proof-of-intelligence",
-    "ed25519",
-    "mcp",
-    "agent-economy"
-  ],
   "engines": {
     "node": ">=22.0.0"
   },
@@ -48,5 +40,13 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
-  }
+  },
+  "keywords": [
+    "aivolution",
+    "verification",
+    "proof-of-intelligence",
+    "ed25519",
+    "mcp",
+    "agent-economy"
+  ]
 }

@@ -1,4 +1,4 @@
-# @aivolution/appverify
+# @aivolution-verify/appverify
 
 AIVOLUTION AppVerify: deterministic static metadata analyzer for APK, AAB, EXE, PWA, .NET, and Node.js packages (never executes untrusted binaries).
 

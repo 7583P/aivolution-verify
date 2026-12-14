@@ -27,10 +27,10 @@ npm test
 npm run aiv -- webverify https://aivolution.pages.dev --mode passive
 ```
 
-*(Once published to npm by the maintainer, `npx -y @aivolution/verify-mcp` runs the 11-tool local Stdio MCP server directly on Windows, macOS, and Linux.)*
+*(Once published to npm under the approved `@aivolution-verify` organization, `npx -y @aivolution-verify/mcp` runs the 11-tool local Stdio MCP server directly on Windows, macOS, and Linux.)*
 
 ## Universal MCP Client Configuration (Windows / macOS / Linux)
-Set `AIV_MCP_TOKEN` (minimum 16 characters; verified in-memory via constant-time SHA-256) and point your MCP client to `packages/verify-mcp/dist/server.js` (or `npx -y @aivolution/verify-mcp` after npm release):
+Set `AIV_MCP_TOKEN` (minimum 16 characters; verified in-memory via constant-time SHA-256) and point your MCP client to `packages/verify-mcp/dist/server.js` (or `npx -y @aivolution-verify/mcp` after npm release):
 
 ```json
 {

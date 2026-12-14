@@ -1,4 +1,4 @@
-# @aivolution/poi
+# @aivolution-verify/poi
 
 AIVOLUTION Proof of Intelligence (PoI) core: offline Ed25519 AIP v0.2 / in-toto DSSE verification, GameVerify engine, and non-compensatory release gates.
 

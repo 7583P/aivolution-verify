@@ -1,5 +1,5 @@
 {
-  "name": "@aivolution/webverify",
+  "name": "@aivolution-verify/webverify",
   "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",
@@ -29,14 +29,6 @@
   "bugs": {
     "url": "https://github.com/7583P/aivolution-verify/issues"
   },
-  "keywords": [
-    "aivolution",
-    "verification",
-    "proof-of-intelligence",
-    "ed25519",
-    "mcp",
-    "webverify"
-  ],
   "engines": {
     "node": ">=22.0.0"
   },
@@ -48,5 +40,13 @@
   "publishConfig": {
     "access": "public",
     "provenance": true
-  }
+  },
+  "keywords": [
+    "aivolution",
+    "verification",
+    "proof-of-intelligence",
+    "ed25519",
+    "mcp",
+    "webverify"
+  ]
 }

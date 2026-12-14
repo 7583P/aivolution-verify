@@ -1,5 +1,5 @@
 {
-  "name": "@aivolution/verify-mcp",
+  "name": "@aivolution-verify/mcp",
   "version": "1.7.1",
   "mcpName": "io.github.7583p/aivolution-verify",
   "description": "Hardened local least-privilege MCP server for AIVOLUTION Verify — 11 read-only cryptographic, game QA, test, and agent verification tools with explicit MCP annotations and sliding-window rate limiting.",
@@ -50,9 +50,9 @@
     "provenance": true
   },
   "dependencies": {
-    "@aivolution/agent-economy": "1.7.1",
-    "@aivolution/poi": "1.7.1",
-    "@aivolution/verify-cli": "1.7.1"
+    "@aivolution-verify/agent-economy": "1.7.1",
+    "@aivolution-verify/poi": "1.7.1",
+    "@aivolution-verify/verify-cli": "1.7.1"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",

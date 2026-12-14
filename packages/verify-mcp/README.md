@@ -1,4 +1,4 @@
-# @aivolution/verify-mcp
+# @aivolution-verify/mcp
 
 Hardened local least-privilege MCP server for AIVOLUTION Verify — 11 read-only cryptographic, game QA, test, and agent verification tools with explicit MCP annotations and sliding-window rate limiting.
 

@@ -4,7 +4,7 @@ import {
   RELEASE_GATE_PRESETS,
   ReleaseGatePolicy,
   runGameVerifier
-} from '@aivolution/poi';
+} from '@aivolution-verify/poi';
 
 export interface DeveloperIntegrationAdapter {
   id: string;

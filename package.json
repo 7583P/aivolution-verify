@@ -28,9 +28,9 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@aivolution/security && npm run build --workspace=@aivolution/poi && npm run build --workspace=@aivolution/webverify && npm run build --workspace=@aivolution/appverify && npm run build --workspace=@aivolution/tokenomics && npm run build --workspace=@aivolution/agent-economy && npm run build --workspace=@aivolution/verify-cli && npm run build --workspace=@aivolution/verify-mcp && npm run build --workspace=@aivolution/sdk",
-    "test": "npm run build && npm test --workspace=@aivolution/verify-mcp",
-    "pack:check": "npm run build && npm pack --dry-run --workspace=@aivolution/poi && npm pack --dry-run --workspace=@aivolution/webverify && npm pack --dry-run --workspace=@aivolution/agent-economy && npm pack --dry-run --workspace=@aivolution/verify-cli && npm pack --dry-run --workspace=@aivolution/verify-mcp",
+    "build": "npm run build --workspace=@aivolution-verify/security && npm run build --workspace=@aivolution-verify/poi && npm run build --workspace=@aivolution-verify/webverify && npm run build --workspace=@aivolution-verify/appverify && npm run build --workspace=@aivolution-verify/tokenomics && npm run build --workspace=@aivolution-verify/agent-economy && npm run build --workspace=@aivolution-verify/verify-cli && npm run build --workspace=@aivolution-verify/mcp && npm run build --workspace=@aivolution-verify/sdk",
+    "test": "npm run build && npm test --workspace=@aivolution-verify/mcp",
+    "pack:check": "npm run build && npm pack --dry-run --workspace=@aivolution-verify/poi && npm pack --dry-run --workspace=@aivolution-verify/webverify && npm pack --dry-run --workspace=@aivolution-verify/agent-economy && npm pack --dry-run --workspace=@aivolution-verify/verify-cli && npm pack --dry-run --workspace=@aivolution-verify/mcp",
     "aiv": "node packages/verify-cli/dist/cli.js",
     "aiv:mcp": "node packages/verify-mcp/dist/server.js"
   },

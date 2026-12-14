@@ -1,6 +1,6 @@
 # AIVOLUTION GameVerify Advanced Specification (V1.2)
 
-> **Created by:** `Matias Games DEV` · **Engine Package:** `@aivolution/poi` (`packages/poi/src/gameVerify.ts`)  
+> **Created by:** `Matias Games DEV` · **Engine Package:** `@aivolution-verify/poi` (`packages/poi/src/gameVerify.ts`)  
 > **Supported Engines & Platforms:** Unity, Godot, Unreal Engine, WebGL / HTML5 Web Games · Windows (`windows-x64`), Android (`android-arm64`), Linux, macOS, Web
 
 ---

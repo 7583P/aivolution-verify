@@ -1,5 +1,5 @@
 {
-  "name": "@aivolution/tokenomics",
+  "name": "@aivolution-verify/tokenomics",
   "version": "1.7.1",
   "type": "module",
   "main": "./dist/index.js",

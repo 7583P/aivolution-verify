@@ -1,6 +1,6 @@
 # AIVOLUTION AppVerify Specification (V1.2)
 
-> **Created by:** `Matias Games DEV` · **Package:** `@aivolution/appverify` (`1.2.0`) · **Public Route:** `/appverify` · **API:** `POST /api/appverify/analyze`
+> **Created by:** `Matias Games DEV` · **Package:** `@aivolution-verify/appverify` (`1.7.1`) · **Public Route:** `/appverify` · **API:** `POST /api/appverify/analyze`
 
 ---
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { AivolutionIntelligenceProof } from '@aivolution/poi';
+import { AivolutionIntelligenceProof } from '@aivolution-verify/poi';
 import {
   exportWebVerifyHtml,
   exportWebVerifyMarkdown,
   runCloudPassiveWebVerify
-} from '@aivolution/webverify';
-import { runLocalChromiumWebVerify } from '@aivolution/webverify/local';
+} from '@aivolution-verify/webverify';
+import { runLocalChromiumWebVerify } from '@aivolution-verify/webverify/local';
 import {
   evaluateLocalReleaseGates,
   exportReportFromProofFile,
