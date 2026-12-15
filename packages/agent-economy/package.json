@@ -23,7 +23,7 @@
   "homepage": "https://aivolution.pages.dev",
   "repository": {
     "type": "git",
-    "url": "https://github.com/7583P/aivolution-verify.git",
+    "url": "git+https://github.com/7583P/aivolution-verify.git",
     "directory": "packages/agent-economy"
   },
   "bugs": {
@@ -38,8 +38,7 @@
     "LICENSE"
   ],
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   },
   "keywords": [
     "aivolution",
