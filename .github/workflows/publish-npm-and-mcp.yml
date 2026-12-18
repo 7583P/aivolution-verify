@@ -21,30 +21,46 @@ jobs:
     if: ${{ github.event_name == 'push' || inputs.skip_npm_publish != 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
+          node-version: '24'
+      - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing (zero NODE_AUTH_TOKEN)
+        run: |
+          npm install -g npm@latest
+          node -v
+          npm -v
       - run: npm install --no-package-lock
       - run: npm run build
       - run: npm test
-      - name: Publish 5-package MCP runtime chain in topological order (OIDC Trusted Publishing)
+      - run: npm run pack:check
+      - name: Publish missing packages of 5-package MCP runtime chain in topological order (OIDC Trusted Publishing)
         run: |
+          set -euo pipefail
           for pkg in poi webverify agent-economy verify-cli verify-mcp; do
-            echo "Publishing package $pkg..."
-            npm publish --workspace="packages/$pkg" --access public --provenance
+            NAME=$(node -p "require('./packages/$pkg/package.json').name")
+            VER=$(node -p "require('./packages/$pkg/package.json').version")
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/$NAME/$VER")
+            if [ "$CODE" = "200" ]; then
+              echo "SKIP (already published): $NAME@$VER"
+            else
+              echo "Publishing $NAME@$VER via npm OIDC Trusted Publishing..."
+              npm publish --workspace="packages/$pkg" --access public --provenance
+              sleep 5
+            fi
+            npm view "$NAME@$VER" version license mcpName dist.integrity
           done
   publish-mcp-registry:
     needs: publish-npm
     if: ${{ !failure() && !cancelled() && (github.event_name == 'push' || inputs.publish_mcp_registry == 'true') }}
     runs-on: ubuntu-latest
     env:
-      MCP_PUBLISHER_VERSION: v1.8.31
+      MCP_PUBLISHER_VERSION: v1.8.37
     steps:
-      - uses: actions/checkout@v4
-      - name: Download & verify Official mcp-publisher binary and publish server.json via GitHub OIDC
+      - uses: actions/checkout@v7
+      - name: Download & verify Official mcp-publisher binary, publish server.json via GitHub OIDC, and verify API
         run: |
+          set -euo pipefail
           curl -fsSLO "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
           curl -fsSLO "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/registry_${MCP_PUBLISHER_VERSION#v}_checksums.txt"
           grep "mcp-publisher_linux_amd64.tar.gz" "registry_${MCP_PUBLISHER_VERSION#v}_checksums.txt" | sha256sum -c -
@@ -53,3 +69,5 @@ jobs:
           ./mcp-publisher validate
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish
+          sleep 5
+          curl -fsSL "https://registry.modelcontextprotocol.io/v0.1/servers?search=aivolution-verify" | grep -q "io.github.7583p/aivolution-verify"
