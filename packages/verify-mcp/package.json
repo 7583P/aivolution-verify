@@ -38,7 +38,7 @@
     }
   },
   "bin": {
-    "aiv-mcp": "./dist/server.js"
+    "aiv-mcp": "dist/server.js"
   },
   "files": [
     "dist",
