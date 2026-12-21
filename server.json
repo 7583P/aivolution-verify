@@ -1,9 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.7583p/aivolution-verify",
+  "name": "io.github.7583P/aivolution-verify",
   "title": "AIVOLUTION Verify MCP Server",
   "description": "11 read-only MCP tools for Ed25519 proofs, GameVerify telemetry, test reports & release gates.",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "websiteUrl": "https://aivolution.pages.dev/developers",
   "repository": {
     "url": "https://github.com/7583P/aivolution-verify",
@@ -16,7 +16,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@aivolution-verify/mcp",
-      "version": "1.7.1",
+      "version": "1.7.2",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

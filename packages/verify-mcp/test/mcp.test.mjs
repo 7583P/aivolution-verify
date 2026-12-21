@@ -401,7 +401,7 @@ test('MCP stdio process handles standard MCP client lifecycle (initialize, notif
   assert.equal(responses.length, 4, 'notifications/initialized must not emit a stdout response');
   assert.equal(responses[0].id, 1);
   assert.equal(responses[0].result.authenticated, true);
-  assert.equal(responses[0].result.serverInfo.version, '1.7.1');
+  assert.equal(responses[0].result.serverInfo.version, '1.7.2');
   assert.equal(responses[1].id, 2);
   assert.deepEqual(responses[1].result, {});
   assert.equal(responses[2].id, 3);

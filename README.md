@@ -14,7 +14,7 @@
 - **FAQ:** https://aivolution.pages.dev/faq
 - **Privacy Policy:** [PRIVACY.md](./PRIVACY.md) · https://aivolution.pages.dev/privacy
 - **Security Policy:** [SECURITY.md](./SECURITY.md)
-- **Official MCP Registry Manifest:** [server.json](./server.json) (`io.github.7583p/aivolution-verify`)
+- **Official MCP Registry Manifest:** [server.json](./server.json) (`io.github.7583P/aivolution-verify`)
 - **External MCP Trust Listing:** [M8ven Trust Index — 7583P/aivolution-verify](https://m8ven.ai/mcp/7583p-aivolution-verify-fhmzwf) *(Verified Publisher · Live Monitored · 11 read-only MCP tools)*
 
 ## Quickstart (< 5 Minutes · Zero Wallet)
