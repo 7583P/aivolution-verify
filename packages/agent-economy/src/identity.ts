@@ -260,17 +260,32 @@ export async function verifyAgentManifest(manifest: AgentIdentityManifest): Prom
   errors: string[];
 }> {
   const errors: string[] = [];
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return { valid: false, errors: ['Manifest must be a JSON object.'] };
+  }
   if (manifest.manifestVersion !== AGENT_MANIFEST_VERSION) {
     errors.push(`Unsupported manifestVersion '${String(manifest.manifestVersion)}'.`);
   }
-  if (!manifest.agentId || !/^[a-z0-9][a-z0-9_-]{2,63}$/.test(manifest.agentId)) {
+  if (typeof manifest.agentId !== 'string' || !/^[a-z0-9][a-z0-9_-]{2,63}$/.test(manifest.agentId)) {
     errors.push(`Invalid agentId '${String(manifest.agentId)}'.`);
   }
-  if (!manifest.ownerId || manifest.ownerId.trim().length < 2) {
+  if (typeof manifest.ownerId !== 'string' || manifest.ownerId.trim().length < 2) {
     errors.push('Missing or invalid ownerId.');
   }
   if (!isValidSpecialization(manifest.specialization)) {
     errors.push(`Invalid specialization '${String(manifest.specialization)}'.`);
+  }
+  const hasValidDeclaredCaps =
+    Array.isArray(manifest.declaredCapabilities) &&
+    manifest.declaredCapabilities.every((c) => typeof c === 'string');
+  if (!hasValidDeclaredCaps) {
+    errors.push('Missing or invalid declaredCapabilities (must be an array of strings).');
+  }
+  const hasValidVerifiedCaps =
+    Array.isArray(manifest.verifiedCapabilities) &&
+    manifest.verifiedCapabilities.every((c) => typeof c === 'string');
+  if (!hasValidVerifiedCaps) {
+    errors.push('Missing or invalid verifiedCapabilities (must be an array of strings).');
   }
   const epCheck = validateAuthorizedEndpoint(manifest.authorizedEndpoint);
   if (!epCheck.valid) {
@@ -309,13 +324,25 @@ export async function verifyAgentManifest(manifest: AgentIdentityManifest): Prom
   }
 
   // Verify keyId strictly binds to SPKI DER SHA-256 prefix (matches @aivolution-verify/poi binding)
-  try {
-    const expectedKeyId = await deriveAipKeyId(manifest.publicKeySpkiBase64);
-    if (manifest.keyId !== expectedKeyId) {
-      errors.push(`keyId '${manifest.keyId}' does not match SPKI public key digest '${expectedKeyId}'.`);
+  if (typeof manifest.publicKeySpkiBase64 !== 'string' || manifest.publicKeySpkiBase64.length === 0) {
+    errors.push('Missing or invalid publicKeySpkiBase64.');
+  } else {
+    try {
+      const expectedKeyId = await deriveAipKeyId(manifest.publicKeySpkiBase64);
+      if (manifest.keyId !== expectedKeyId) {
+        errors.push(`keyId '${manifest.keyId}' does not match SPKI public key digest '${expectedKeyId}'.`);
+      }
+    } catch {
+      errors.push('Invalid base64 SPKI public key.');
     }
-  } catch {
-    errors.push('Invalid base64 SPKI public key.');
+  }
+
+  if (typeof manifest.signatureBase64 !== 'string' || manifest.signatureBase64.length === 0) {
+    errors.push('Missing or invalid signatureBase64.');
+  }
+
+  if (!hasValidDeclaredCaps || !hasValidVerifiedCaps || typeof manifest.publicKeySpkiBase64 !== 'string' || typeof manifest.signatureBase64 !== 'string') {
+    return { valid: false, errors };
   }
 
   const unsigned = unsignedManifestPayload(manifest);
