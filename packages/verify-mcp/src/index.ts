@@ -854,7 +854,14 @@ export class AivolutionVerifyMcpHandler {
 
     if (req.method === 'initialize') {
       const meta = (req.params?._meta && typeof req.params._meta === 'object' ? req.params._meta : {}) as Record<string, unknown>;
-      const initToken = String(meta.authToken ?? '');
+      if (meta.authToken !== undefined && typeof meta.authToken !== 'string') {
+        return {
+          jsonrpc: '2.0',
+          id: req.id,
+          error: { code: -32001, message: 'UNAUTHORIZED: _meta.authToken must be a string.' }
+        };
+      }
+      const initToken = typeof meta.authToken === 'string' ? meta.authToken : '';
       if (initToken.length > 0 && !safeTokenMatch(this.requiredToken, initToken)) {
         return {
           jsonrpc: '2.0',
@@ -917,7 +924,19 @@ export class AivolutionVerifyMcpHandler {
       }
       const args = rawArgs as Record<string, unknown>;
       const meta = (params._meta && typeof params._meta === 'object' ? params._meta : {}) as Record<string, unknown>;
-      const transportToken = String(meta.authToken ?? '');
+      if (meta.authToken !== undefined) {
+        if (typeof meta.authToken !== 'string' || !safeTokenMatch(this.requiredToken, meta.authToken)) {
+          return {
+            jsonrpc: '2.0',
+            id: req.id,
+            error: {
+              code: -32001,
+              message: 'UNAUTHORIZED: Invalid or non-string _meta.authToken.'
+            }
+          };
+        }
+      }
+      const transportToken = typeof meta.authToken === 'string' ? meta.authToken : '';
 
       if (!this.sessionAuthenticated && !safeTokenMatch(this.requiredToken, transportToken)) {
         return {

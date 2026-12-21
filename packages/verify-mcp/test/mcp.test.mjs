@@ -409,3 +409,182 @@ test('MCP stdio process handles standard MCP client lifecycle (initialize, notif
   assert.equal(responses[3].id, 4);
   assert.equal(responses[3].result.structuredContent.passed, 2);
 });
+
+test('MCP strict authenticated execution: AIV_MCP_STRICT_META_AUTH=true, wrong/non-string tokens, and missing token exit 3', async () => {
+  const { spawn } = await import('node:child_process');
+  const serverPath = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../dist/server.js');
+
+  // 1. Missing AIV_MCP_TOKEN fails closed with exit code 3
+  const missingEnvChild = spawn(process.execPath, [serverPath], {
+    env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot },
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+  let missingErr = '';
+  missingEnvChild.stderr.on('data', (d) => { missingErr += d.toString(); });
+  const missingExit = await new Promise((resolve) => missingEnvChild.on('close', resolve));
+  assert.equal(missingExit, 3);
+  assert.match(missingErr, /SECURITY_BLOCK/);
+
+  // 2. Strict _meta.authToken mode over real stdio (also verifies no trailing newline EOF flush!)
+  const strictChild = spawn(process.execPath, [serverPath], {
+    env: { ...process.env, AIV_MCP_TOKEN: TEST_TOKEN, AIV_MCP_STRICT_META_AUTH: 'true', AIV_PROJECT_ROOT: process.cwd() },
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+  const responses = [];
+  let buf = '';
+  strictChild.stdout.on('data', (d) => {
+    buf += d.toString();
+    let idx;
+    while ((idx = buf.indexOf('\n')) !== -1) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (line) responses.push(JSON.parse(line));
+    }
+  });
+  const send = (obj, nl = true) => strictChild.stdin.write(JSON.stringify(obj) + (nl ? '\n' : ''));
+  send({ jsonrpc: '2.0', id: 'init_no_meta', method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 's', version: '1' } } });
+  send({ jsonrpc: '2.0', id: 'call_unauth', method: 'tools/call', params: { name: 'aiv_verify_test_report', arguments: { format: 'tap', rawContent: '1..1\nok 1\n' } } });
+  send({ jsonrpc: '2.0', id: 'call_bad_type', method: 'tools/call', params: { name: 'aiv_verify_test_report', _meta: { authToken: null }, arguments: { format: 'tap', rawContent: '1..1\nok 1\n' } } });
+  send({ jsonrpc: '2.0', id: 'call_wrong', method: 'tools/call', params: { name: 'aiv_verify_test_report', _meta: { authToken: 'wrong_token_1234567890' }, arguments: { format: 'tap', rawContent: '1..1\nok 1\n' } } });
+  send({ jsonrpc: '2.0', id: 'call_ok', method: 'tools/call', params: { name: 'aiv_verify_test_report', _meta: { authToken: TEST_TOKEN }, arguments: { format: 'tap', rawContent: '1..1\nok 1\n' } } }, false);
+  strictChild.stdin.end();
+  await new Promise((resolve) => strictChild.on('close', resolve));
+
+  const byId = new Map(responses.map((r) => [r.id, r]));
+  assert.equal(byId.get('init_no_meta')?.result?.authenticated, false);
+  assert.equal(byId.get('call_unauth')?.error?.code, -32001);
+  assert.equal(byId.get('call_bad_type')?.error?.code, -32001);
+  assert.equal(byId.get('call_wrong')?.error?.code, -32001);
+  assert.equal(byId.get('call_ok')?.result?.structuredContent?.passed, 1, 'valid per-call _meta.authToken must succeed even without trailing newline');
+
+  // 3. Even after authenticated initialize, a spoofed/wrong _meta.authToken on tools/call is rejected fail-closed
+  const mcp = new AivolutionVerifyMcpHandler({ projectRoot: process.cwd(), requiredToken: TEST_TOKEN, stdioEnvAuthenticated: true });
+  await mcp.handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} });
+  const badMetaAfterAuth = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/call',
+    params: { name: 'aiv_verify_test_report', _meta: { authToken: 'tampered_meta_token_12345' }, arguments: { format: 'tap', rawContent: '1..1\nok 1\n' } }
+  });
+  assert.equal(badMetaAfterAuth.error?.code, -32001);
+  const nullMetaInit = await mcp.handleRequest({
+    jsonrpc: '2.0',
+    id: 3,
+    method: 'initialize',
+    params: { _meta: { authToken: null } }
+  });
+  assert.equal(nullMetaInit.error?.code, -32001);
+});
+
+test('MCP stdio enforces 512 KB limit in UTF-8 bytes (multi-byte emoji cannot bypass bound)', async () => {
+  const { spawn } = await import('node:child_process');
+  const serverPath = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '../dist/server.js');
+  const child = spawn(process.execPath, [serverPath], {
+    env: { ...process.env, AIV_MCP_TOKEN: TEST_TOKEN, AIV_PROJECT_ROOT: process.cwd() },
+    stdio: ['pipe', 'pipe', 'pipe']
+  });
+  const responses = [];
+  let buf = '';
+  child.stdout.on('data', (d) => {
+    buf += d.toString();
+    let idx;
+    while ((idx = buf.indexOf('\n')) !== -1) {
+      const line = buf.slice(0, idx).trim();
+      buf = buf.slice(idx + 1);
+      if (line) responses.push(JSON.parse(line));
+    }
+  });
+  // 200,000 4-byte emoji chars = 200k code points (400k UTF-16 units < 512k), but 800,000 UTF-8 bytes (> 512 KB)
+  const bigEmoji = '🔐'.repeat(200_000);
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 'big', method: 'tools/call', params: { name: 'aiv_verify_test_report', arguments: { format: 'tap', rawContent: bigEmoji } } }) + '\n');
+  child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 'ping', method: 'ping' }) + '\n');
+  child.stdin.end();
+  await new Promise((resolve) => child.on('close', resolve));
+
+  assert.equal(responses[0]?.error?.code, -32600);
+  assert.match(responses[0]?.error?.message ?? '', /512 KB/);
+  assert.deepEqual(responses[1]?.result, {}, 'server must recover cleanly after oversized line');
+});
+
+test('MCP valid-case & adversarial cryptographic guards across proof, agent, and settlement tools', async () => {
+  const proof = await createSampleProof();
+  const tamperedProof = { ...proof, outcome: proof.outcome === 'PASS' ? 'REJECTED' : 'PASS' };
+  const agent = await createSampleAgent('https://aivolution.pages.dev/api/agent-hook');
+  const revokedAgent = { ...agent, status: 'REVOKED', revocation: { revoked: true, revokedAt: new Date().toISOString(), reason: 'test', revokedBy: 'owner' } };
+  const policy = createDefaultWalletPolicy({
+    agentId: agent.agentId,
+    ownerId: 'own_matias_dev',
+    maxPerTaskAiv: 50,
+    humanApprovalThresholdAiv: 20
+  });
+
+  const mcp = new AivolutionVerifyMcpHandler({
+    projectRoot: process.cwd(),
+    requiredToken: TEST_TOKEN,
+    walletPolicies: [policy]
+  });
+  await mcp.handleRequest({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { _meta: { authToken: TEST_TOKEN } } });
+  const call = async (name, args) =>
+    mcp.handleRequest({ jsonrpc: '2.0', id: name, method: 'tools/call', params: { name, arguments: args } });
+
+  // Tampered proof: verify reports invalid, inspect refuses elevation, export blocks
+  const badVerify = await call('aiv_verify_proof_offline', { proof: tamperedProof });
+  assert.equal(badVerify.result.structuredContent.valid, false);
+  const badInspect = await call('aiv_inspect_proof', { proof: tamperedProof });
+  assert.equal(badInspect.result.structuredContent.cryptographicallyValid, false);
+  assert.equal(badInspect.result.structuredContent.outcome, 'REJECTED');
+  assert.equal(badInspect.result.structuredContent.v07TrustLevel, 'SELF_REPORTED');
+  const badExport = await call('aiv_export_report', { proof: tamperedProof, format: 'html' });
+  assert.equal(badExport.error?.code, -32002);
+  assert.match(badExport.error?.message ?? '', /SECURITY_BLOCK/);
+
+  // Revoked agent excluded from discovery & rejected by get_agent_card
+  const discRevoked = await call('aiv_discover_agents', { candidates: [revokedAgent, agent] });
+  assert.equal(discRevoked.result.structuredContent.total, 1);
+  const cardRevoked = await call('aiv_get_agent_card', { manifest: revokedAgent });
+  assert.equal(cardRevoked.error?.code, -32002);
+
+  // Settlement: approved under threshold vs denied over maxPerTaskAiv vs blocked without policy
+  const spendOk = await call('aiv_request_settlement_authorization', {
+    request: {
+      requestId: 'req_ok',
+      agentId: agent.agentId,
+      taskId: 't_ok',
+      recipientId: 'agt_peer',
+      service: 'software-verify',
+      amountAiv: 10,
+      requestedBy: agent.agentId,
+      requestedAt: new Date().toISOString()
+    }
+  });
+  assert.equal(spendOk.result.structuredContent.settlementExecuted, false);
+  assert.equal(spendOk.result.structuredContent.decision, 'APPROVED');
+
+  const spendOver = await call('aiv_request_settlement_authorization', {
+    request: {
+      requestId: 'req_over',
+      agentId: agent.agentId,
+      taskId: 't_over',
+      recipientId: 'agt_peer',
+      service: 'software-verify',
+      amountAiv: 99,
+      requestedBy: agent.agentId,
+      requestedAt: new Date().toISOString()
+    }
+  });
+  assert.equal(spendOver.result.structuredContent.decision, 'DENIED');
+
+  const spendNoPolicy = await call('aiv_request_settlement_authorization', {
+    request: {
+      requestId: 'req_no_pol',
+      agentId: 'unknown_agent',
+      taskId: 't_np',
+      recipientId: 'agt_peer',
+      service: 'software-verify',
+      amountAiv: 1,
+      requestedBy: 'unknown_agent',
+      requestedAt: new Date().toISOString()
+    }
+  });
+  assert.match(spendNoPolicy.error?.message ?? '', /SECURITY_BLOCK/);
+});
