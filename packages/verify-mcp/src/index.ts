@@ -877,7 +877,7 @@ export class AivolutionVerifyMcpHandler {
         id: req.id,
         result: {
           protocolVersion: '2025-03-26',
-          serverInfo: { name: 'aivolution-verify-mcp', version: '1.7.2' },
+          serverInfo: { name: 'aivolution-verify-mcp', version: '1.7.3' },
           capabilities: { tools: { listChanged: false } },
           authenticated: this.sessionAuthenticated,
           securityPolicy: {

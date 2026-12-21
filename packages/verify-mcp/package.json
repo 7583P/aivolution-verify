@@ -1,6 +1,6 @@
 {
   "name": "@aivolution-verify/mcp",
-  "version": "1.7.2",
+  "version": "1.7.3",
   "mcpName": "io.github.7583P/aivolution-verify",
   "description": "Hardened local least-privilege MCP server for AIVOLUTION Verify — 11 read-only cryptographic, game QA, test, and agent verification tools with explicit MCP annotations and sliding-window rate limiting.",
   "author": "Matias Games DEV",

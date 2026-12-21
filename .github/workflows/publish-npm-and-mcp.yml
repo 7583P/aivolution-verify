@@ -72,6 +72,14 @@ jobs:
       - name: Download & verify Official mcp-publisher binary, publish server.json via GitHub OIDC, and verify API
         run: |
           set -euo pipefail
+          TARGET_VER=$(node -p "require('./server.json').version")
+          TARGET_PKG=$(node -p "require('./server.json').packages[0].identifier")
+          TARGET_NAME=$(node -p "require('./server.json').name")
+          NPM_CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/${TARGET_PKG}/${TARGET_VER}")
+          if [ "$NPM_CODE" != "200" ]; then
+            echo "ERROR: ${TARGET_PKG}@${TARGET_VER} is not yet live on npm (HTTP ${NPM_CODE}). Approve staged package first."
+            exit 1
+          fi
           curl -fsSLO "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
           curl -fsSLO "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/registry_${MCP_PUBLISHER_VERSION#v}_checksums.txt"
           grep -E '  mcp-publisher_linux_amd64.tar.gz$' "registry_${MCP_PUBLISHER_VERSION#v}_checksums.txt" | sha256sum -c -
@@ -81,4 +89,6 @@ jobs:
           ./mcp-publisher login github-oidc
           ./mcp-publisher publish
           sleep 5
-          curl -fsSL "https://registry.modelcontextprotocol.io/v0.1/servers?search=aivolution-verify" | grep -q "io.github.7583P/aivolution-verify"
+          ENCODED_NAME=$(node -p "encodeURIComponent(process.argv[1])" "${TARGET_NAME}")
+          LATEST_JSON=$(curl -fsSL "https://registry.modelcontextprotocol.io/v0.1/servers/${ENCODED_NAME}/versions/latest")
+          node -e "const d = JSON.parse(process.argv[1]); if (d.server.name !== process.argv[2] || d.server.version !== process.argv[3] || d._meta['io.modelcontextprotocol.registry/official'].status !== 'active') process.exit(1); console.log('VERIFIED REGISTRY:', d.server.name + '@' + d.server.version, d._meta['io.modelcontextprotocol.registry/official'].status);" "${LATEST_JSON}" "${TARGET_NAME}" "${TARGET_VER}"
