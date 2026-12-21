@@ -6,6 +6,10 @@ on:
         description: 'Skip npm publish job (use when packages are already published on npm and only Official MCP Registry needs OIDC publish)'
         required: false
         default: 'false'
+      use_stage_publish:
+        description: 'Use npm stage publish (OIDC stage-only, deferring 2FA approval to npmjs.com Staged Packages)'
+        required: false
+        default: 'true'
       publish_mcp_registry:
         description: 'Also publish server.json to Official MCP Registry via GitHub OIDC'
         required: false
@@ -35,6 +39,8 @@ jobs:
       - run: npm test
       - run: npm run pack:check
       - name: Publish missing packages of 5-package MCP runtime chain in topological order (OIDC Trusted Publishing)
+        env:
+          USE_STAGE_PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.use_stage_publish || 'true' }}
         run: |
           set -euo pipefail
           for pkg in poi webverify agent-economy verify-cli verify-mcp; do
@@ -43,12 +49,17 @@ jobs:
             CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/$NAME/$VER")
             if [ "$CODE" = "200" ]; then
               echo "SKIP (already published): $NAME@$VER"
+              npm view "$NAME@$VER" version license mcpName dist.integrity
+            elif [ "$USE_STAGE_PUBLISH" = "true" ]; then
+              echo "Staging $NAME@$VER via npm OIDC Trusted Publishing (npm stage publish --provenance)..."
+              npm stage publish --workspace="packages/$pkg" --access public --provenance
+              echo "STAGED_AWAITING_2FA: $NAME@$VER"
             else
               echo "Publishing $NAME@$VER via npm OIDC Trusted Publishing..."
               npm publish --workspace="packages/$pkg" --access public --provenance
               sleep 5
+              npm view "$NAME@$VER" version license mcpName dist.integrity
             fi
-            npm view "$NAME@$VER" version license mcpName dist.integrity
           done
   publish-mcp-registry:
     needs: publish-npm
