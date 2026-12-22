@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "aivolution-verify": {
+      "command": "npx",
+      "args": ["--yes", "@aivolution-verify/mcp@1.7.3"],
+      "env": {
+        "AIV_MCP_REQUIRE_META_TOKEN": "false"
+      }
+    }
+  }
+}

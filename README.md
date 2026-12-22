@@ -1,66 +1,59 @@
-# AIVOLUTION Verify V1.7.1 — Open-Source Core (MIT)
+# AIVOLUTION Verify — Open-Source Core (MIT)
 
-[[![M8ven Score](https://m8ven.ai/badge/mcp/7583p-aivolution-verify-fhmzwf?v=48d140ec3e3506b28713845f36179885)](https://m8ven.ai/mcp/7583p-aivolution-verify-fhmzwf?s=readme)]
+[![M8ven Score](https://m8ven.ai/badge/mcp/7583p-aivolution-verify-fhmzwf?v=48d140ec3e3506b28713845f36179885)](https://m8ven.ai/mcp/7583p-aivolution-verify-fhmzwf?s=readme)
 
 > **Created by Matias Games DEV** · *Intelligence creates value. Proof creates trust.*  
-> Deterministic verification for websites, GitHub repositories, software, video games, applications, and AI agents with offline-verifiable `Ed25519 + AIP v0.2 + in-toto/DSSE` proofs — **zero wallet, zero card, zero proprietary code upload required**.
+> Deterministic verification for websites, GitHub repositories, software, video games (Unity & Godot 4), applications, and AI agents with offline-verifiable `Ed25519 + AIP v0.2 + in-toto/DSSE` proofs — **zero wallet, zero card, zero proprietary code upload required**.
 
-## Live Platform, Trust Center & Policies
+## Live Platform, Product Landings & Trust Center
 - **Official Web Platform:** https://aivolution.pages.dev
+- **5-Minute Onboarding & Diagnostics:** https://aivolution.pages.dev/onboarding
+- **AI Agents & MCP 1.7.3:** https://aivolution.pages.dev/ai-agents
+- **Unity GameVerify:** https://aivolution.pages.dev/unity
+- **Godot 4 GameVerify:** https://aivolution.pages.dev/godot
 - **Universal Verify & URL Intelligence:** https://aivolution.pages.dev/verify
-- **GameVerify Professional:** https://aivolution.pages.dev/gameverify
-- **Developer Center:** https://aivolution.pages.dev/developers
-- **Trust Center:** https://aivolution.pages.dev/trust
-- **FAQ:** https://aivolution.pages.dev/faq
+- **Agent Intelligence (Wilson 95% CI):** https://aivolution.pages.dev/intelligence
+- **Pricing (Sandbox Proposed Only):** https://aivolution.pages.dev/pricing
+- **Public Real Growth Metrics:** https://aivolution.pages.dev/growth
+- **Trust Center & M8ven Snapshot:** https://aivolution.pages.dev/trust
 - **Privacy Policy:** [PRIVACY.md](./PRIVACY.md) · https://aivolution.pages.dev/privacy
 - **Security Policy:** [SECURITY.md](./SECURITY.md)
 - **Official MCP Registry Manifest:** [server.json](./server.json) (`io.github.7583P/aivolution-verify`)
-- **External MCP Trust Listing:** [M8ven Trust Index — 7583P/aivolution-verify](https://m8ven.ai/mcp/7583p-aivolution-verify-fhmzwf) *(Verified Publisher · Live Monitored · 11 read-only MCP tools)*
+- **External MCP Trust Listing:** [M8ven Trust Index — 7583P/aivolution-verify](https://m8ven.ai/mcp/7583p-aivolution-verify-fhmzwf) *(22 PASS · 2 INFO · 0 WARN · 0 FAIL static snapshot on `16b6bfa`)*
 
-## Quickstart (< 5 Minutes · Zero Wallet)
+## Live Published npm Packages (`@aivolution-verify/*`)
+| Package | Live Version | Role |
+| :--- | :---: | :--- |
+| `@aivolution-verify/mcp` | **`1.7.3`** | Local stdio MCP server (**11 strictly read-only tools**, Official MCP Registry active) |
+| `@aivolution-verify/verify-cli` | **`1.7.1`** | Local deterministic CLI runner (`verify`, `proof`, `webverify`) |
+| `@aivolution-verify/poi` | **`1.7.1`** | Proof of Intelligence core, Ed25519 + AIP v0.2 + DSSE, GameVerify |
+| `@aivolution-verify/agent-economy` | **`1.7.1`** | Agent identity, reputation, dispute engine & measured reliability |
+| `@aivolution-verify/webverify` | **`1.7.1`** | SSRF-hardened passive HTML/SEO/WCAG/Security URL analyzer |
+
+## Quickstart (< 2 Minutes · Zero Card · Zero Wallet)
 ```bash
-git clone https://github.com/7583P/aivolution-verify.git
-cd aivolution-verify
-npm install
-npm run build
-npm test
-npm run aiv -- webverify https://aivolution.pages.dev --mode passive
+# Run the 11 read-only MCP verification tools directly from npm
+npx --yes @aivolution-verify/mcp@1.7.3
+
+# Or run a deterministic verification gate via CLI
+npx --yes @aivolution-verify/verify-cli@1.7.1 verify gates --policy indie-software-default
 ```
 
-*(Once published to npm under the approved `@aivolution-verify` organization, `npx -y @aivolution-verify/mcp` runs the 11-tool local Stdio MCP server directly on Windows, macOS, and Linux.)*
+Ready-to-copy client and game-engine examples live in [`./examples/`](./examples/):
+- [`mcp-client-config.json`](./examples/mcp-client-config.json)
+- [`github-action-verify.yml`](./examples/github-action-verify.yml)
+- [`unity-gameverify-example.cs`](./examples/unity-gameverify-example.cs)
+- [`godot-gameverify-example.gd`](./examples/godot-gameverify-example.gd)
+- [`mcp-stdio-smoke.mjs`](./examples/mcp-stdio-smoke.mjs)
 
 ## Universal MCP Client Configuration (Windows / macOS / Linux)
-Set `AIV_MCP_TOKEN` (minimum 16 characters; verified in-memory via constant-time SHA-256) and point your MCP client to `packages/verify-mcp/dist/server.js` (or `npx -y @aivolution-verify/mcp` after npm release):
-
-```json
-{
-  "mcpServers": {
-    "aivolution-verify": {
-      "command": "node",
-      "args": ["/ABS/PATH/TO/aivolution-verify/packages/verify-mcp/dist/server.js"],
-      "env": {
-        "AIV_MCP_TOKEN": "replace-with-32-char-local-secret",
-        "AIV_PROJECT_ROOT": "/ABS/PATH/TO/YOUR/PROJECT"
-      }
-    }
-  }
-}
-```
-
 - **VS Code (`.vscode/mcp.json`):** uses `"servers"` root key with `"type": "stdio"`.
-- **Claude Desktop & Cursor:** uses `"mcpServers"` root key above.
-- **Claude Code:** `claude mcp add aivolution-verify -e AIV_MCP_TOKEN=... -- node /ABS/PATH/packages/verify-mcp/dist/server.js`
-- **Gemini CLI (`~/.gemini/settings.json`) & Codex (`~/.codex/config.toml`):** standard stdio server config with `AIV_MCP_TOKEN` env var.
+- **Claude Desktop & Cursor:** uses `"mcpServers"` root key (`examples/mcp-client-config.json`).
+- **Claude Code:** `claude mcp add aivolution-verify -- npx --yes @aivolution-verify/mcp@1.7.3`
+- Set `AIV_MCP_TOKEN` (`>= 16` chars) and `AIV_MCP_REQUIRE_META_TOKEN=true` for strict programmatic `_meta.authToken` isolation.
 
-## Included MIT Packages (11 Read-Only MCP Tools)
-- `packages/verify-mcp`: Hardened local Stdio MCP server exposing **11 strictly read-only tools** with explicit 1:1 handler dispatch, standard MCP boolean annotations (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint`, `openWorldHint: false`), strict JSON Schema (`additionalProperties: false`), sliding-window session rate limiting (`-32029`), transport-only `_meta.authToken`, and automated test suite (`packages/verify-mcp/test/mcp.test.mjs`).
-- `packages/webverify`: SSRF-hardened Universal URL Intelligence (websites, public GitHub repos, MCP servers, docs, evidence files) + passive HTML/SEO/WCAG/Security analyzer + local Chromium 4-viewport & Lab Core Web Vitals runner + HTML/PDF-print/JSON/Markdown exporters.
-- `packages/appverify`: Deterministic static analyzer for APK, AAB, EXE, PWA, .NET, and Node.js packages (never executes untrusted binaries).
-- `packages/poi`: Proof of Intelligence Core, 6-Level Trust Model, Offline Ed25519 + AIP v0.2 + DSSE Verifier, and **GameVerify Professional** engine.
-- `packages/verify-cli`: Local deterministic runner (`aiv webverify <url>`, `aiv verify ...`, `aiv proof ...`) blocking path traversal, symlinks, NTFS ADS, and secret files.
-- `packages/security`, `packages/tokenomics`, `packages/agent-economy`, `packages/sdk`: Deterministic verification, security guards, economic modeling, and TypeScript SDK.
-
-## Honest Status & Attribution
+## Honest Public Beta Status & Attribution
 - **Created by:** `Matias Games DEV`
 - `AIVOLUTION` / `AIV` are provisional working names during public beta.
-- Free Public Beta (`$0`, billing disabled `SANDBOX_ONLY_NO_REAL_CHARGE`, `NOT_MAINNET_READY`).
+- **Public Beta Status:** Free (`$0`), billing disabled (`SANDBOX_ONLY_NO_REAL_CHARGE`), `NOT_MAINNET_READY`, `0` paying customers today.
+- **Security Transparency:** Automated test suites do not replace an independent third-party human security audit.
